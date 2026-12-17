@@ -27,6 +27,15 @@ class TestFormatting(unittest.TestCase):
         self.assertEqual(clock.format_time(datetime(2026, 11, 9, 23, 59, 59)),
                          "23:59:59")
 
+    def test_format_time_display_options(self):
+        moment = datetime(2026, 11, 9, 20, 5, 3)
+        self.assertEqual(clock.format_time(moment, 12), "08:05:03 PM")
+        self.assertEqual(clock.format_time(moment, 12, False), "08:05 PM")
+        self.assertEqual(clock.format_time(moment, 24, False), "20:05")
+        self.assertEqual(
+            clock.format_time(datetime(2026, 11, 9, 0, 5, 3), 12),
+            "12:05:03 AM")
+
     def test_format_date(self):
         self.assertEqual(clock.format_date(datetime(2026, 11, 9)),
                          "Monday, 09 November 2026")

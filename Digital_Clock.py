@@ -159,9 +159,18 @@ def settings_path():
 # Pure helpers (no Tkinter, unit tested in tests/test_clock.py)
 # ---------------------------------------------------------------------------
 
-def format_time(moment):
-    """Format a datetime as a 24 hour clock string, ``HH:MM:SS``."""
-    return moment.strftime("%H:%M:%S")
+def format_time(moment, hour_format=24, show_seconds=True):
+    """Format a datetime as a clock string.
+
+    Default is 24 hour ``HH:MM:SS``. With ``hour_format=12`` the
+    result looks like ``08:05:03 PM``, and ``show_seconds=False``
+    drops the seconds in either format.
+    """
+    if hour_format == 12:
+        pattern = "%I:%M:%S %p" if show_seconds else "%I:%M %p"
+    else:
+        pattern = "%H:%M:%S" if show_seconds else "%H:%M"
+    return moment.strftime(pattern)
 
 
 def format_date(moment):
