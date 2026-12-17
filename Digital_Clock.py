@@ -781,6 +781,7 @@ if tk is not None:
             self._build_alarms_tab()
             self._build_timer_tab()
             self._build_pomodoro_tab()
+            self._polish_controls(self.root)
             self.show_mode(self.mode)
 
             self.apply_theme()
@@ -857,6 +858,28 @@ if tk is not None:
             mode = mode_for_shortcut(event.keysym)
             if mode:
                 self.show_mode(mode)
+
+        def _polish_controls(self, widget):
+            """Give every button a pointer cursor, hover, and focus ring."""
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Button):
+                    child.configure(cursor="hand2", highlightthickness=1,
+                                    padx=10, pady=4)
+                    child.bind("<Enter>", self._button_hover)
+                    child.bind("<Leave>", lambda event: self.apply_theme())
+                elif isinstance(child, tk.Entry):
+                    child.configure(highlightthickness=1, relief="flat")
+                elif isinstance(child, tk.Listbox):
+                    child.configure(activestyle="none",
+                                    highlightthickness=1)
+                self._polish_controls(child)
+
+        def _button_hover(self, event):
+            theme = THEMES[self.theme_name]
+            event.widget.configure(bg=theme["accent"],
+                                   fg=theme["bg_night"]
+                                   if self._palette == "night"
+                                   else theme["bg_day"])
 
         def show_mode(self, mode):
             """Switch the visible tab and remember it in settings."""
@@ -1449,11 +1472,20 @@ if tk is not None:
 
         # -- theming -------------------------------------------------------
 
+        def _apply_focus_rings(self, widget, theme):
+            for child in widget.winfo_children():
+                if isinstance(child, (tk.Button, tk.Entry, tk.Listbox)):
+                    child.configure(highlightbackground=theme["button"],
+                                    highlightcolor=theme["accent"])
+                self._apply_focus_rings(child, theme)
+
         def apply_theme(self):
             theme = THEMES[self.theme_name]
             bg_key = "bg_day" if self._palette == "day" else "bg_night"
             bg = theme[bg_key]
             self.root.configure(bg=bg)
+            self._apply_focus_rings(self.root, theme)
+
             for widget in (self.title_bar, self.tab_bar, self.clock_frame):
                 widget.configure(bg=bg)
             self.title_label.configure(bg=bg, fg=theme["fg"])
