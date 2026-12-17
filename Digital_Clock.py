@@ -393,7 +393,7 @@ def load_settings(path):
     if (not isinstance(settings["theme"], str)
             or settings["theme"] not in THEMES):
         settings["theme"] = DEFAULT_SETTINGS["theme"]
-    if settings["mode"] not in ("Clock", "Stopwatch", "Alarms", "Pomodoro"):
+    if settings["mode"] not in ("Clock", "Stopwatch", "Alarms", "Timer", "Pomodoro"):
         settings["mode"] = DEFAULT_SETTINGS["mode"]
     if (not isinstance(settings["geometry"], str)
             or not GEOMETRY_PATTERN.match(settings["geometry"])):
@@ -447,6 +447,10 @@ if tk is not None:
             self._pomo_running = False
             self._pomo_end = 0.0
             self._pomo_completed = 0
+            self._timer_total = 300.0
+            self._timer_remaining = 300.0
+            self._timer_running = False
+            self._timer_end = 0.0
             self._drag_offset = (0, 0)
             self._palette = palette_for_hour(datetime.now().hour)
 
@@ -460,6 +464,7 @@ if tk is not None:
             self._build_clock_tab()
             self._build_stopwatch_tab()
             self._build_alarms_tab()
+            self._build_timer_tab()
             self._build_pomodoro_tab()
             self.show_mode(self.mode)
 
@@ -506,7 +511,7 @@ if tk is not None:
             self.tab_bar.pack(fill="x")
             self.tab_bar.pack_propagate(False)
             self.tab_buttons = {}
-            for mode in ("Clock", "Stopwatch", "Alarms", "Pomodoro"):
+            for mode in ("Clock", "Stopwatch", "Alarms", "Timer", "Pomodoro"):
                 button = tk.Button(
                     self.tab_bar, text=mode, font=("Segoe UI", 11),
                     bd=0, command=lambda m=mode: self.show_mode(m))
@@ -524,6 +529,7 @@ if tk is not None:
             for name, frame in (("Clock", self.clock_frame),
                                 ("Stopwatch", self.stopwatch_frame),
                                 ("Alarms", self.alarms_frame),
+                                ("Timer", self.timer_frame),
                                 ("Pomodoro", self.pomodoro_frame)):
                 if name == mode:
                     frame.pack(fill="both", expand=True)
@@ -701,6 +707,110 @@ if tk is not None:
             self.pomo_start_button.configure(text="Start")
             self._refresh_pomodoro_labels()
 
+
+        # -- timer tab -----------------------------------------------------
+
+        def _build_timer_tab(self):
+            self.timer_frame = tk.Frame(self.root)
+            self.timer_label = tk.Label(
+                self.timer_frame, font=("Segoe UI", 44, "bold"))
+            self.timer_label.pack(pady=(32, 8))
+            form = tk.Frame(self.timer_frame)
+            form.pack(pady=8)
+            self.timer_entries = []
+            for label_text, default in (("h", "0"), ("m", "5"), ("s", "0")):
+                entry = tk.Entry(form, font=("Segoe UI", 12), width=4,
+                                 justify="center")
+                entry.pack(side="left", padx=(8, 2))
+                entry.insert(0, default)
+                unit = tk.Label(form, text=label_text, font=("Segoe UI", 11))
+                unit.pack(side="left")
+                self.timer_entries.append((entry, unit))
+            self.timer_set_button = tk.Button(
+                form, text="Set", font=("Segoe UI", 11), bd=0,
+                command=self._timer_set, width=8)
+            self.timer_set_button.pack(side="left", padx=8)
+            preset_row = tk.Frame(self.timer_frame)
+            preset_row.pack(pady=8)
+            self.timer_preset_buttons = []
+            for name, seconds in TIMER_PRESETS.items():
+                button = tk.Button(
+                    preset_row, text=name, font=("Segoe UI", 10), bd=0,
+                    command=lambda secs=seconds: self._timer_preset(secs))
+                button.pack(side="left", padx=3)
+                self.timer_preset_buttons.append(button)
+            self.timer_button_row = tk.Frame(self.timer_frame)
+            self.timer_button_row.pack(pady=8)
+            self.timer_start_button = tk.Button(
+                self.timer_button_row, text="Start", font=("Segoe UI", 11),
+                bd=0, command=self._timer_toggle, width=10)
+            self.timer_start_button.pack(side="left", padx=4)
+            self.timer_reset_button = tk.Button(
+                self.timer_button_row, text="Reset", font=("Segoe UI", 11),
+                bd=0, command=self._timer_reset, width=10)
+            self.timer_reset_button.pack(side="left", padx=4)
+            self.timer_form = form
+            self.timer_preset_row = preset_row
+            self._refresh_timer_label()
+
+        def _refresh_timer_label(self):
+            self.timer_label.configure(
+                text=format_countdown(self._timer_remaining))
+
+        def _timer_set(self):
+            try:
+                total = parse_timer_input(
+                    *[entry.get() for entry, _unit in self.timer_entries])
+            except ValueError as exc:
+                if messagebox is not None:
+                    messagebox.showerror("Invalid timer", str(exc))
+                return
+            self._timer_total = float(total)
+            self._timer_remaining = float(total)
+            self._timer_running = False
+            self.timer_start_button.configure(text="Start")
+            self._refresh_timer_label()
+
+        def _timer_preset(self, seconds):
+            self._timer_total = float(seconds)
+            self._timer_remaining = float(seconds)
+            self._timer_running = False
+            self.timer_start_button.configure(text="Start")
+            self._refresh_timer_label()
+
+        def _timer_toggle(self):
+            if self._timer_running:
+                self._timer_remaining = countdown_remaining(
+                    self._timer_end, time.monotonic())
+                self._timer_running = False
+                self.timer_start_button.configure(text="Start")
+            elif self._timer_remaining > 0:
+                self._timer_end = time.monotonic() + self._timer_remaining
+                self._timer_running = True
+                self.timer_start_button.configure(text="Pause")
+
+        def _timer_reset(self):
+            self._timer_running = False
+            self._timer_remaining = self._timer_total
+            self.timer_start_button.configure(text="Start")
+            self._refresh_timer_label()
+
+        def _timer_tick(self):
+            if not self._timer_running:
+                return
+            now = time.monotonic()
+            self._timer_remaining = countdown_remaining(self._timer_end, now)
+            if countdown_finished(self._timer_end, now):
+                self._timer_running = False
+                self._timer_remaining = 0.0
+                self.timer_start_button.configure(text="Start")
+                beep()
+                if messagebox is not None:
+                    messagebox.showinfo(
+                        "Timer", "Your %s timer is done."
+                        % format_countdown(self._timer_total))
+            self._refresh_timer_label()
+
         # -- alarms tab ----------------------------------------------------
 
         def _build_alarms_tab(self):
@@ -873,6 +983,21 @@ if tk is not None:
                                  activebackground=theme["button"],
                                  activeforeground=theme["button_fg"])
             self.pomo_done_label.configure(bg=bg, fg=theme["muted"])
+            self.timer_frame.configure(bg=bg)
+            self.timer_label.configure(bg=bg, fg=theme["fg"])
+            for row in (self.timer_form, self.timer_preset_row,
+                        self.timer_button_row):
+                row.configure(bg=bg)
+            for entry, unit in self.timer_entries:
+                entry.configure(bg=theme["button"], fg=theme["button_fg"],
+                                insertbackground=theme["button_fg"])
+                unit.configure(bg=bg, fg=theme["muted"])
+            for button in ([self.timer_set_button, self.timer_start_button,
+                            self.timer_reset_button]
+                           + self.timer_preset_buttons):
+                button.configure(bg=theme["button"], fg=theme["button_fg"],
+                                 activebackground=theme["button"],
+                                 activeforeground=theme["button_fg"])
             self.world_frame.configure(bg=bg)
             for name_label, time_label in self.world_labels.values():
                 name_label.master.configure(bg=bg)
@@ -890,6 +1015,7 @@ if tk is not None:
                 text=format_stopwatch(self._sw_current_elapsed()))
             self.pomo_label.configure(
                 text=format_countdown(self._pomo_current_remaining()))
+            self._timer_tick()
             utc_now = datetime.now(timezone.utc)
             for city, zone_name in WORLD_CLOCK_ZONES.items():
                 city_time = world_clock_time(utc_now, zone_name)
