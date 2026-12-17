@@ -22,12 +22,19 @@ Features:
   no restart required.
 - Stopwatch: start, stop, lap, and reset, with a scrolling lap history.
   Each lap shows its split time since the previous lap.
-- Alarms: set multiple labeled alarms; a popup and audible beep fire
-  when one is triggered. Double-click an alarm to enable or disable it.
-- Pomodoro mode: 25 minute focus sessions with 5 minute breaks, with a
-  count of completed focus sessions.
-- Persistent settings: last-used theme, window position, and active mode
-  are saved to ``settings.json`` and restored on the next launch.
+- Alarms: multiple labeled alarms with repeat days (daily, weekdays,
+  weekends, or chosen days), edit, delete, and a five minute snooze.
+  Alarms persist across restarts.
+- Countdown timer: hours/minutes/seconds entry plus one-click presets,
+  with a beep and popup at zero.
+- Pomodoro mode: configurable focus, break, and long break lengths,
+  a long break after every fourth focus session, and a persisted
+  session history by day.
+- Display options: 12 or 24 hour format, seconds on or off, and an
+  always-on-top pin, all persisted.
+- Persistent settings: theme, window position, active mode, alarms,
+  world clock cities, display options, and Pomodoro state are saved
+  to ``settings.json`` and restored on the next launch.
 
 Only the Python standard library is used. World clock times use
 ``zoneinfo`` with IANA zone names, so each city follows its real local
@@ -56,6 +63,8 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+__version__ = "2.0.0"
 
 try:
     import tkinter as tk

@@ -8,32 +8,43 @@ app with real UI/UX and software design decisions behind it.
 
 ## Features
 
-- **Custom window chrome** — borderless, draggable window with its own
+- **Custom window chrome**: borderless, draggable window with its own
   minimize/close controls instead of relying on the OS title bar.
-- **Time of day reactive background** — the gradient shifts color palette
+- **Time of day reactive background**: the gradient shifts color palette
   depending on the current hour (day tones vs. night tones), recalculated
   every 30 seconds.
-- **Digital + analog display** — a live analog clock face is drawn on a
+- **Digital + analog display**: a live analog clock face is drawn on a
   `Canvas` using trigonometry for the hour/minute/second hands, alongside the
   standard digital readout and full date.
-- **World clock panel**: six configurable timezones (Dhaka, Seoul, Riyadh,
+- **World clock panel**: configurable timezones (Dhaka, Seoul, Riyadh,
   Berlin, Dublin, Kolkata by default) shown with real IANA zone names via
   `zoneinfo`, updating live alongside the local clock. Half hour zones
   such as Kolkata (UTC+05:30) work too, and daylight saving time is
   followed automatically, so Berlin and Dublin stay correct in summer.
-- **Theme switcher** — three built-in themes (Cyberpunk, Minimal Light, Old
+  Add or remove cities from the clock tab by city name and IANA zone,
+  for example Paris and `Europe/Paris`.
+- **Theme switcher**: three built-in themes (Cyberpunk, Minimal Light, Old
   Money) swappable instantly via a click, no restart required.
 - **Stopwatch**: start/stop/lap/reset, with a scrolling lap history. Each
   lap shows its split time since the previous lap.
-- **Alarms**: set multiple labeled alarms; a popup and audible beep fire
-  when one is triggered. Double-click an alarm to enable or disable it.
-- **Pomodoro mode**: 25 minute focus sessions with 5 minute breaks, with a
-  count of completed focus sessions.
-- **Persistent settings**: last-used theme, window position, and active
-  mode are saved to `settings.json` and restored on the next launch. Settings
-  are written as soon as the theme or mode changes, not only when the app
-  closes. A corrupt settings file, or a saved window position the app cannot
-  use, falls back to the defaults instead of crashing.
+- **Alarms**: multiple labeled alarms with repeat days (daily, weekdays,
+  weekends, chosen days, or one-off), edit, delete, and a five minute
+  snooze that fires on the right day even past midnight. A popup and
+  audible beep fire when one is triggered. Double-click an alarm, or
+  select it and press Enter, to enable or disable it. Alarms persist
+  across restarts.
+- **Countdown timer**: hours, minutes, and seconds entry plus one-click
+  presets from one minute to one hour, with a beep and popup at zero.
+- **Pomodoro mode**: configurable focus, break, and long break lengths,
+  a long break after every fourth focus session, and a session history
+  kept by day.
+- **Display options**: 12 or 24 hour format, seconds on or off, and an
+  always-on-top pin in the tab bar.
+- **Persistent settings**: theme, window position, active mode, alarms,
+  world clock cities, display options, and Pomodoro state are saved to
+  `settings.json` and restored on the next launch. A corrupt settings
+  file, or values the app cannot use, fall back to the defaults instead
+  of crashing.
 
 ## Why this project (design notes)
 
@@ -42,7 +53,7 @@ This was deliberately built with a class based architecture
 
 - Encapsulation of state (theme, alarms, stopwatch) inside a single object
   rather than scattered globals.
-- Correct use of Tkinter's event-driven model — `.after()` for scheduled
+- Correct use of Tkinter's event-driven model: `.after()` for scheduled
   updates instead of blocking loops, which is the single most common mistake
   beginners make with GUI programming in Python.
 - Basic 2D geometry/trigonometry applied to a real rendering problem (the
@@ -72,7 +83,7 @@ python Digital_Clock.py
 
 The window remembers its last position and theme between runs via
 `settings.json`, which is created automatically next to the script on first
-launch. This file is user specific runtime state, not source code — it's
+launch. This file is user specific runtime state, not source code: it's
 listed in `.gitignore` so it won't be committed to the repository.
 
 ## Tests
@@ -91,8 +102,11 @@ python -m unittest discover -s tests -v
 ## Controls
 
 - **Drag** the title bar (or anywhere on the background) to move the window.
-- Click **Clock / Stopwatch / Alarms / Pomodoro** tabs to switch modes.
-- **Double-click** an alarm in the list to enable or disable it.
+- Click **Clock / Stopwatch / Alarms / Timer / Pomodoro** tabs, or press
+  **1 to 5**, to switch modes.
+- **Double-click** an alarm, or select it and press **Enter**, to enable
+  or disable it. **Delete** removes the selected alarm.
+- Press **Ctrl+T** to cycle themes.
 - Click the **🎨 theme name** in the top-right of the tab bar to cycle themes.
 - Press **Esc** or click **✕** to close the app.
 
@@ -100,8 +114,7 @@ python -m unittest discover -s tests -v
 
 - Weather integration via a free API alongside the time
 - Offline text-to-speech time announcements
-- Custom user-added timezones via the UI (currently edited via the
-  `WORLD_CLOCK_ZONES` dictionary in the source file)
+- Multiple countdown timers at once
 
 ## License
 
