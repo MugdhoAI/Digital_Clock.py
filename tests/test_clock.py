@@ -226,6 +226,35 @@ class TestAlarms(unittest.TestCase):
         self.assertTrue(clock.alarm_due(alarm, monday))
         self.assertFalse(clock.alarm_due(alarm, tuesday))
 
+    def test_update_alarm_keeps_enabled_and_clears_snooze(self):
+        alarms = [{"time": "07:30", "label": "Wake up", "enabled": False,
+                   "days": [0], "snooze_until": "2026-11-09T07:35:00"}]
+        updated = clock.update_alarm(alarms, 0, "08:00", "  Gym  ", [1, 3])
+        self.assertEqual(updated["time"], "08:00")
+        self.assertEqual(updated["label"], "Gym")
+        self.assertEqual(updated["days"], [1, 3])
+        self.assertFalse(updated["enabled"])
+        self.assertNotIn("snooze_until", updated)
+        with self.assertRaises(IndexError):
+            clock.update_alarm(alarms, 5, "08:00", "Gym", [])
+
+    def test_snooze_alarm_fires_five_minutes_later(self):
+        alarm = {"time": "07:30", "label": "Wake up", "enabled": True,
+                 "days": [0]}
+        snoozed = clock.snooze_alarm(alarm, datetime(2026, 11, 9, 7, 30, 20))
+        self.assertEqual(snoozed["time"], "07:35")
+        self.assertEqual(snoozed["label"], "Wake up (snooze)")
+        self.assertTrue(clock.alarm_due(snoozed, datetime(2026, 11, 9, 7, 35, 0)))
+        self.assertFalse(clock.alarm_due(snoozed, datetime(2026, 11, 9, 7, 34, 0)))
+        self.assertEqual(alarm["time"], "07:30")
+
+    def test_snooze_past_midnight_fires_next_day(self):
+        alarm = {"time": "23:58", "label": "Late", "enabled": True}
+        snoozed = clock.snooze_alarm(alarm, datetime(2026, 11, 9, 23, 58, 0))
+        self.assertEqual(snoozed["time"], "00:03")
+        self.assertFalse(clock.alarm_due(snoozed, datetime(2026, 11, 9, 0, 3, 0)))
+        self.assertTrue(clock.alarm_due(snoozed, datetime(2026, 11, 10, 0, 3, 0)))
+
     def test_toggle_alarm_enabled(self):
         alarms = [{"time": "07:30", "label": "Wake up", "enabled": True}]
         self.assertFalse(clock.toggle_alarm_enabled(alarms, 0))

@@ -53,7 +53,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 try:
@@ -363,10 +363,54 @@ def alarm_due(alarm, now):
     """
     if not alarm.get("enabled", True):
         return False
+    snooze_until = alarm.get("snooze_until")
+    if snooze_until:
+        try:
+            target = datetime.fromisoformat(snooze_until)
+        except ValueError:
+            return False
+        return target <= now < target + timedelta(seconds=60)
     days = alarm.get("days") or []
     if days and now.weekday() not in days:
         return False
     return now.strftime("%H:%M") == alarm.get("time")
+
+
+def update_alarm(alarms, index, alarm_time, label, days):
+    """Replace alarm ``index`` fields in place, keeping its on/off state.
+
+    ``alarm_time`` and ``days`` must already be parsed. Raises
+    ``IndexError`` for an index outside the list. Editing clears any
+    pending snooze, since the new time is the one that matters.
+    """
+    if index < 0 or index >= len(alarms):
+        raise IndexError("alarm index out of range")
+    alarm = alarms[index]
+    alarm["time"] = alarm_time
+    alarm["label"] = label.strip() or "Alarm"
+    alarm["days"] = list(days)
+    alarm.pop("snooze_until", None)
+    return alarm
+
+
+def snooze_alarm(alarm, now, minutes=5):
+    """Return a snoozed copy of ``alarm`` firing ``minutes`` after ``now``.
+
+    The copy keeps the label, is enabled, and carries an exact
+    ``snooze_until`` moment, so snoozing past midnight still fires on
+    the right day. The original alarm is left unchanged.
+    """
+    if minutes <= 0:
+        raise ValueError("snooze minutes must be positive")
+    snoozed = dict(alarm)
+    target = now + timedelta(minutes=minutes)
+    snoozed["time"] = target.strftime("%H:%M")
+    snoozed["days"] = []
+    snoozed["enabled"] = True
+    snoozed["snooze_until"] = target.replace(second=0, microsecond=0).isoformat()
+    if not snoozed.get("label", "").endswith("(snooze)"):
+        snoozed["label"] = (snoozed.get("label") or "Alarm") + " (snooze)"
+    return snoozed
 
 
 def toggle_alarm_enabled(alarms, index):
@@ -898,10 +942,20 @@ if tk is not None:
             self.alarm_list.pack(fill="both", expand=True, padx=20, pady=4)
             self.alarm_list.bind("<Double-Button-1>",
                                  lambda event: self._toggle_alarm())
+            self.alarm_button_row = tk.Frame(self.alarms_frame)
+            self.alarm_button_row.pack(pady=12)
+            self.alarm_edit_button = tk.Button(
+                self.alarm_button_row, text="Edit selected",
+                font=("Segoe UI", 11), bd=0, command=self._edit_alarm)
+            self.alarm_edit_button.pack(side="left", padx=4)
+            self.alarm_snooze_button = tk.Button(
+                self.alarm_button_row, text="Snooze 5 min",
+                font=("Segoe UI", 11), bd=0, command=self._snooze_alarm)
+            self.alarm_snooze_button.pack(side="left", padx=4)
             self.alarm_delete_button = tk.Button(
-                self.alarms_frame, text="Delete selected",
+                self.alarm_button_row, text="Delete selected",
                 font=("Segoe UI", 11), bd=0, command=self._delete_alarm)
-            self.alarm_delete_button.pack(pady=12)
+            self.alarm_delete_button.pack(side="left", padx=4)
 
         def _add_alarm(self):
             try:
@@ -919,6 +973,29 @@ if tk is not None:
             label = self.alarm_label_entry.get().strip() or "Alarm"
             self.alarms.append({"time": alarm_time, "label": label,
                                 "enabled": True, "days": days})
+            self._refresh_alarm_list()
+
+        def _edit_alarm(self):
+            selection = self.alarm_list.curselection()
+            if not selection:
+                return
+            try:
+                alarm_time = parse_alarm_time(self.alarm_time_entry.get())
+                days = parse_alarm_days(self.alarm_days_entry.get())
+            except ValueError as exc:
+                if messagebox is not None:
+                    messagebox.showerror("Invalid alarm", str(exc))
+                return
+            update_alarm(self.alarms, selection[0], alarm_time,
+                         self.alarm_label_entry.get(), days)
+            self._refresh_alarm_list()
+
+        def _snooze_alarm(self):
+            selection = self.alarm_list.curselection()
+            if not selection:
+                return
+            self.alarms.append(snooze_alarm(
+                self.alarms[selection[0]], datetime.now()))
             self._refresh_alarm_list()
 
         def _delete_alarm(self):
@@ -1036,7 +1113,9 @@ if tk is not None:
                            self.alarm_days_entry):
                 widget.configure(bg=theme["button"], fg=theme["button_fg"],
                                  insertbackground=theme["button_fg"])
-            for button in (self.alarm_add_button, self.alarm_delete_button):
+            self.alarm_button_row.configure(bg=bg)
+            for button in (self.alarm_add_button, self.alarm_delete_button,
+                           self.alarm_edit_button, self.alarm_snooze_button):
                 button.configure(bg=theme["button"], fg=theme["button_fg"],
                                  activebackground=theme["button"],
                                  activeforeground=theme["button_fg"])
