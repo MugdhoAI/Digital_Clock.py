@@ -420,7 +420,9 @@ class TestSettings(unittest.TestCase):
             stored = {"theme": "Old Money", "geometry": "400x500+10+20",
                       "mode": "Stopwatch"}
             self.assertTrue(clock.save_settings(path, stored))
-            self.assertEqual(clock.load_settings(path), stored)
+            loaded = clock.load_settings(path)
+            for key, value in stored.items():
+                self.assertEqual(loaded[key], value)
 
     def test_pomodoro_mode_is_kept(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -481,6 +483,30 @@ class TestSettings(unittest.TestCase):
             settings = clock.load_settings(path)
             self.assertEqual(settings["geometry"],
                              clock.DEFAULT_SETTINGS["geometry"])
+
+    def test_alarms_survive_save_and_load(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "settings.json")
+            stored = dict(clock.DEFAULT_SETTINGS)
+            stored["alarms"] = [
+                {"time": "07:30", "label": "Wake up", "enabled": True,
+                 "days": [0, 1, 2, 3, 4]},
+                {"time": "25:99", "label": "Broken"},
+                "not a dict",
+            ]
+            self.assertTrue(clock.save_settings(path, stored))
+            alarms = clock.load_settings(path)["alarms"]
+            self.assertEqual(len(alarms), 1)
+            self.assertEqual(alarms[0]["days"], [0, 1, 2, 3, 4])
+
+    def test_sanitize_alarms_drops_malformed_entries(self):
+        self.assertEqual(clock.sanitize_alarms("nope"), [])
+        cleaned = clock.sanitize_alarms([
+            {"time": "8:05", "days": [9, 1, 1, "x"], "enabled": 0},
+            {"time": "bad"},
+        ])
+        self.assertEqual(cleaned, [{"time": "08:05", "label": "Alarm",
+                                     "enabled": False, "days": [1]}])
 
     def test_beep_does_not_raise(self):
         clock.beep()

@@ -47,6 +47,7 @@ load/save) are deliberately independent of Tkinter so they
 can be unit tested without a display. See ``tests/test_clock.py``.
 """
 
+import copy
 import json
 import math
 import os
@@ -130,6 +131,14 @@ DEFAULT_SETTINGS = {
     "theme": "Cyberpunk",
     "geometry": "520x660+100+100",
     "mode": "Clock",
+    "alarms": [],
+    "world_zones": dict(WORLD_CLOCK_ZONES),
+    "hour_format": 24,
+    "show_seconds": True,
+    "always_on_top": False,
+    "pomodoro": {"focus_minutes": 25, "break_minutes": 5,
+                 "long_break_minutes": 15},
+    "pomodoro_history": {},
 }
 
 SETTINGS_FILENAME = "settings.json"
@@ -468,13 +477,51 @@ def next_theme(current):
     return THEME_ORDER[(index + 1) % len(THEME_ORDER)]
 
 
+def sanitize_alarms(stored):
+    """Clean a stored alarm list, dropping anything malformed.
+
+    Each kept alarm has a valid ``HH:MM`` time, a label, an enabled
+    flag, and repeat days. A pending snooze moment is kept only when
+    it still parses. Never raises.
+    """
+    if not isinstance(stored, list):
+        return []
+    alarms = []
+    for entry in stored:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            alarm_time = parse_alarm_time(str(entry.get("time", "")))
+        except ValueError:
+            continue
+        days = entry.get("days") or []
+        if not isinstance(days, list):
+            days = []
+        days = sorted({day for day in days
+                       if isinstance(day, int) and 0 <= day <= 6})
+        alarm = {"time": alarm_time,
+                 "label": str(entry.get("label") or "Alarm"),
+                 "enabled": bool(entry.get("enabled", True)),
+                 "days": days}
+        snooze_until = entry.get("snooze_until")
+        if isinstance(snooze_until, str):
+            try:
+                datetime.fromisoformat(snooze_until)
+            except ValueError:
+                pass
+            else:
+                alarm["snooze_until"] = snooze_until
+        alarms.append(alarm)
+    return alarms
+
+
 def load_settings(path):
     """Load settings from ``path``, falling back to defaults.
 
     A missing file, a corrupt file, or unknown keys all fall back to
     :data:`DEFAULT_SETTINGS` for the affected values, never raising.
     """
-    settings = dict(DEFAULT_SETTINGS)
+    settings = copy.deepcopy(DEFAULT_SETTINGS)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             stored = json.load(handle)
@@ -493,6 +540,12 @@ def load_settings(path):
     if (not isinstance(settings["geometry"], str)
             or not GEOMETRY_PATTERN.match(settings["geometry"])):
         settings["geometry"] = DEFAULT_SETTINGS["geometry"]
+    settings["alarms"] = sanitize_alarms(settings["alarms"])
+    if settings["hour_format"] not in (12, 24):
+        settings["hour_format"] = DEFAULT_SETTINGS["hour_format"]
+    for key in ("show_seconds", "always_on_top"):
+        if not isinstance(settings[key], bool):
+            settings[key] = DEFAULT_SETTINGS[key]
     return settings
 
 
@@ -531,7 +584,7 @@ if tk is not None:
             self.settings = settings
             self.theme_name = settings["theme"]
             self.mode = settings["mode"]
-            self.alarms = []
+            self.alarms = sanitize_alarms(settings.get("alarms"))
             self._fired_alarms = set()
             self._sw_running = False
             self._sw_start = 0.0
@@ -644,6 +697,7 @@ if tk is not None:
             self.settings["geometry"] = self.root.geometry()
             self.settings["theme"] = self.theme_name
             self.settings["mode"] = self.mode
+            self.settings["alarms"] = self.alarms
             save_settings(settings_path(), self.settings)
 
         # -- clock tab -----------------------------------------------------
@@ -942,6 +996,7 @@ if tk is not None:
             self.alarm_list.pack(fill="both", expand=True, padx=20, pady=4)
             self.alarm_list.bind("<Double-Button-1>",
                                  lambda event: self._toggle_alarm())
+            self._refresh_alarm_list()
             self.alarm_button_row = tk.Frame(self.alarms_frame)
             self.alarm_button_row.pack(pady=12)
             self.alarm_edit_button = tk.Button(
@@ -1013,6 +1068,8 @@ if tk is not None:
             self._refresh_alarm_list()
 
         def _refresh_alarm_list(self):
+            self.settings["alarms"] = self.alarms
+            save_settings(settings_path(), self.settings)
             self.alarm_list.delete(0, "end")
             for alarm in self.alarms:
                 days_label = format_alarm_days(alarm.get("days"))
