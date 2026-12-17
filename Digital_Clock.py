@@ -306,6 +306,54 @@ def parse_alarm_time(text):
     return "%02d:%02d" % (hour, minute)
 
 
+#: Weekday names in ``datetime.weekday()`` order, Monday first.
+WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def parse_alarm_days(text):
+    """Parse repeat days into a sorted list of weekday numbers.
+
+    Accepts ``daily``, ``weekdays``, ``weekends``, an empty string
+    (one-off alarm), or comma separated names like ``Mon, Wed, Fri``.
+    Raises ``ValueError`` for anything else.
+    """
+    cleaned = (text or "").strip().lower()
+    if cleaned in ("", "once", "one-off", "one off"):
+        return []
+    if cleaned in ("daily", "every day", "all"):
+        return list(range(7))
+    if cleaned == "weekdays":
+        return list(range(5))
+    if cleaned == "weekends":
+        return [5, 6]
+    days = []
+    for part in cleaned.split(","):
+        word = part.strip()
+        name = word[:3].title()
+        full_names = ("monday", "tuesday", "wednesday", "thursday",
+                      "friday", "saturday", "sunday")
+        if name not in WEEKDAY_NAMES or word not in (
+                name.lower(), full_names[WEEKDAY_NAMES.index(name)]):
+            raise ValueError(
+                "days must be daily, weekdays, weekends, or Mon, Tue, ...")
+        days.append(WEEKDAY_NAMES.index(name))
+    return sorted(set(days))
+
+
+def format_alarm_days(days):
+    """Short label for repeat days: ``Once``, ``Daily``, ``Weekdays``..."""
+    days = sorted(set(days or []))
+    if not days:
+        return "Once"
+    if days == list(range(7)):
+        return "Daily"
+    if days == list(range(5)):
+        return "Weekdays"
+    if days == [5, 6]:
+        return "Weekends"
+    return ", ".join(WEEKDAY_NAMES[day] for day in days)
+
+
 def alarm_due(alarm, now):
     """Return True when an enabled alarm should fire at ``now``.
 
@@ -314,6 +362,9 @@ def alarm_due(alarm, now):
     the app records which minute it already fired in so it rings once.
     """
     if not alarm.get("enabled", True):
+        return False
+    days = alarm.get("days") or []
+    if days and now.weekday() not in days:
         return False
     return now.strftime("%H:%M") == alarm.get("time")
 

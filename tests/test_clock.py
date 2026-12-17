@@ -197,6 +197,35 @@ class TestAlarms(unittest.TestCase):
         alarm = {"time": "07:30", "label": "Wake up", "enabled": False}
         self.assertFalse(clock.alarm_due(alarm, datetime(2026, 11, 9, 7, 30, 0)))
 
+    def test_parse_alarm_days(self):
+        self.assertEqual(clock.parse_alarm_days(""), [])
+        self.assertEqual(clock.parse_alarm_days("daily"), list(range(7)))
+        self.assertEqual(clock.parse_alarm_days("Weekdays"), [0, 1, 2, 3, 4])
+        self.assertEqual(clock.parse_alarm_days("weekends"), [5, 6])
+        self.assertEqual(clock.parse_alarm_days("Fri, Mon, wed"), [0, 2, 4])
+        self.assertEqual(clock.parse_alarm_days("Mon, Mon"), [0])
+
+    def test_parse_alarm_days_rejects_bad_input(self):
+        for bad in ("Funday", "Mon;Tue", "1,2"):
+            with self.assertRaises(ValueError, msg=bad):
+                clock.parse_alarm_days(bad)
+
+    def test_format_alarm_days(self):
+        self.assertEqual(clock.format_alarm_days([]), "Once")
+        self.assertEqual(clock.format_alarm_days(range(7)), "Daily")
+        self.assertEqual(clock.format_alarm_days([0, 1, 2, 3, 4]), "Weekdays")
+        self.assertEqual(clock.format_alarm_days([5, 6]), "Weekends")
+        self.assertEqual(clock.format_alarm_days([4, 0]), "Mon, Fri")
+
+    def test_alarm_due_respects_repeat_days(self):
+        # 2026-11-09 is a Monday.
+        monday = datetime(2026, 11, 9, 7, 30, 0)
+        tuesday = datetime(2026, 11, 10, 7, 30, 0)
+        alarm = {"time": "07:30", "label": "Gym", "enabled": True,
+                 "days": [0, 2, 4]}
+        self.assertTrue(clock.alarm_due(alarm, monday))
+        self.assertFalse(clock.alarm_due(alarm, tuesday))
+
     def test_toggle_alarm_enabled(self):
         alarms = [{"time": "07:30", "label": "Wake up", "enabled": True}]
         self.assertFalse(clock.toggle_alarm_enabled(alarms, 0))
