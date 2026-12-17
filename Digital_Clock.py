@@ -738,6 +738,7 @@ if tk is not None:
             self._palette = palette_for_hour(datetime.now().hour)
 
             self.root.overrideredirect(True)
+            self.root.attributes("-topmost", settings["always_on_top"])
             self.root.geometry(settings["geometry"])
             self.root.protocol("WM_DELETE_WINDOW", self.close)
             self.root.bind("<Escape>", lambda event: self.close())
@@ -804,6 +805,19 @@ if tk is not None:
                 self.tab_bar, text="", font=("Segoe UI", 11),
                 bd=0, command=self.cycle_theme)
             self.theme_button.pack(side="right", padx=8, pady=4)
+            self.pin_button = tk.Button(
+                self.tab_bar, text="", font=("Segoe UI", 11),
+                bd=0, command=self._toggle_always_on_top)
+            self.pin_button.pack(side="right", padx=2, pady=4)
+            self.seconds_button = tk.Button(
+                self.tab_bar, text="", font=("Segoe UI", 11),
+                bd=0, command=self._toggle_seconds)
+            self.seconds_button.pack(side="right", padx=2, pady=4)
+            self.hour_button = tk.Button(
+                self.tab_bar, text="", font=("Segoe UI", 11),
+                bd=0, command=self._toggle_hour_format)
+            self.hour_button.pack(side="right", padx=2, pady=4)
+            self._refresh_display_buttons()
 
         def show_mode(self, mode):
             """Switch the visible tab and remember it in settings."""
@@ -819,6 +833,33 @@ if tk is not None:
                 else:
                     frame.pack_forget()
             self.apply_theme()
+            self._save_settings()
+
+        def _refresh_display_buttons(self):
+            self.hour_button.configure(
+                text="%dh" % self.settings["hour_format"])
+            self.seconds_button.configure(
+                text="Sec on" if self.settings["show_seconds"] else "Sec off")
+            self.pin_button.configure(
+                text="Pinned" if self.settings["always_on_top"] else "Pin")
+
+        def _toggle_hour_format(self):
+            self.settings["hour_format"] = (
+                12 if self.settings["hour_format"] == 24 else 24)
+            self._refresh_display_buttons()
+            self._save_settings()
+
+        def _toggle_seconds(self):
+            self.settings["show_seconds"] = not self.settings["show_seconds"]
+            self._refresh_display_buttons()
+            self._save_settings()
+
+        def _toggle_always_on_top(self):
+            self.settings["always_on_top"] = (
+                not self.settings["always_on_top"])
+            self.root.attributes(
+                "-topmost", self.settings["always_on_top"])
+            self._refresh_display_buttons()
             self._save_settings()
 
         def cycle_theme(self):
@@ -1383,6 +1424,11 @@ if tk is not None:
                     fg=theme["button_fg"],
                     activebackground=theme["button"],
                     activeforeground=theme["button_fg"])
+            for button in (self.hour_button, self.seconds_button,
+                           self.pin_button):
+                button.configure(bg=bg, fg=theme["muted"],
+                                 activebackground=theme["button"],
+                                 activeforeground=theme["fg"])
             self.theme_button.configure(
                 text="\U0001f3a8 " + self.theme_name,
                 bg=bg, fg=theme["accent"],
@@ -1469,7 +1515,9 @@ if tk is not None:
 
         def _tick(self):
             now = datetime.now()
-            self.time_label.configure(text=format_time(now))
+            self.time_label.configure(text=format_time(
+                now, self.settings["hour_format"],
+                self.settings["show_seconds"]))
             self.date_label.configure(text=format_date(now))
             self._draw_analog(now)
             self.sw_label.configure(
@@ -1481,7 +1529,9 @@ if tk is not None:
             for city, zone_name in self.settings["world_zones"].items():
                 city_time = world_clock_time(utc_now, zone_name)
                 label = self.world_labels[city][1]
-                label.configure(text=format_time(city_time))
+                label.configure(text=format_time(
+                    city_time, self.settings["hour_format"],
+                    self.settings["show_seconds"]))
             self._check_alarms(now)
             palette = palette_for_hour(now.hour)
             if palette != self._palette:
