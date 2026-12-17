@@ -560,7 +560,7 @@ class TestSettings(unittest.TestCase):
     def test_save_and_load_roundtrip(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "settings.json")
-            stored = {"theme": "Old Money", "geometry": "400x500+10+20",
+            stored = {"theme": "Old Money", "geometry": "600x800+10+20",
                       "mode": "Stopwatch"}
             self.assertTrue(clock.save_settings(path, stored))
             loaded = clock.load_settings(path)
@@ -586,7 +586,7 @@ class TestSettings(unittest.TestCase):
             settings = clock.load_settings(path)
             self.assertEqual(settings["theme"], "Cyberpunk")
             self.assertEqual(settings["mode"], "Clock")
-            self.assertEqual(settings["geometry"], "400x500+10+20")
+            self.assertEqual(settings["geometry"], "540x740+10+20")
 
     def test_invalid_geometry_falls_back(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -615,6 +615,24 @@ class TestSettings(unittest.TestCase):
                     json.dump(stored, handle)
                 settings = clock.load_settings(path)
                 self.assertEqual(settings["theme"], "Cyberpunk")
+
+    def test_small_geometry_is_grown_to_minimum(self):
+        # A window saved before the two-row header must not reopen
+        # with the theme and display controls clipped off-window.
+        self.assertEqual(clock.clamp_geometry("520x660+100+100"),
+                         "540x740+100+100")
+        self.assertEqual(clock.clamp_geometry("400x500-10-20"),
+                         "540x740-10-20")
+        self.assertEqual(clock.clamp_geometry("800x900+5+5"),
+                         "800x900+5+5")
+        self.assertEqual(clock.clamp_geometry("nope"),
+                         clock.DEFAULT_SETTINGS["geometry"])
+        self.assertEqual(clock.clamp_geometry(123),
+                         clock.DEFAULT_SETTINGS["geometry"])
+        width, height = clock.DEFAULT_SETTINGS["geometry"].split("+")[0] \
+            .split("x")
+        self.assertGreaterEqual(int(width), clock.MIN_WINDOW_WIDTH)
+        self.assertGreaterEqual(int(height), clock.MIN_WINDOW_HEIGHT)
 
     def test_non_string_geometry_falls_back(self):
         with tempfile.TemporaryDirectory() as directory:

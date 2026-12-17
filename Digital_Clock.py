@@ -136,9 +136,15 @@ THEME_ORDER = ["Cyberpunk", "Minimal Light", "Old Money"]
 DAY_START_HOUR = 6
 NIGHT_START_HOUR = 18
 
+#: Smallest window that shows every header control and tab content
+#: without clipping. Older saved geometries below this are grown to
+#: fit on load instead of reopening with controls off-window.
+MIN_WINDOW_WIDTH = 540
+MIN_WINDOW_HEIGHT = 740
+
 DEFAULT_SETTINGS = {
     "theme": "Cyberpunk",
-    "geometry": "520x660+100+100",
+    "geometry": "560x760+100+100",
     "mode": "Clock",
     "alarms": [],
     "world_zones": dict(WORLD_CLOCK_ZONES),
@@ -157,6 +163,22 @@ SETTINGS_FILENAME = "settings.json"
 #: crashing the app inside ``root.geometry()`` on the next launch.
 GEOMETRY_PATTERN = re.compile(r"^\d+x\d+[+-]\d+[+-]\d+$")
 
+
+def clamp_geometry(geometry):
+    """Grow a saved geometry to the minimum window size, keeping place.
+
+    Anything that is not a valid geometry string returns the default.
+    Position signs are preserved, so a window anchored to the right
+    or bottom edge stays anchored there.
+    """
+    if not isinstance(geometry, str):
+        return DEFAULT_SETTINGS["geometry"]
+    match = re.match(r"^(\d+)x(\d+)([+-]\d+[+-]\d+)$", geometry)
+    if not match:
+        return DEFAULT_SETTINGS["geometry"]
+    width = max(int(match.group(1)), MIN_WINDOW_WIDTH)
+    height = max(int(match.group(2)), MIN_WINDOW_HEIGHT)
+    return "%dx%d%s" % (width, height, match.group(3))
 
 def settings_path():
     """Return the path of the settings file, next to this script."""
@@ -736,9 +758,7 @@ def load_settings(path):
         settings["theme"] = DEFAULT_SETTINGS["theme"]
     if settings["mode"] not in ("Clock", "Stopwatch", "Alarms", "Timer", "Pomodoro"):
         settings["mode"] = DEFAULT_SETTINGS["mode"]
-    if (not isinstance(settings["geometry"], str)
-            or not GEOMETRY_PATTERN.match(settings["geometry"])):
-        settings["geometry"] = DEFAULT_SETTINGS["geometry"]
+    settings["geometry"] = clamp_geometry(settings["geometry"])
     settings["alarms"] = sanitize_alarms(settings["alarms"])
     settings["world_zones"] = sanitize_world_zones(settings["world_zones"])
     settings["pomodoro"] = sanitize_pomodoro_config(settings["pomodoro"])
@@ -808,7 +828,8 @@ if tk is not None:
 
             self.root.overrideredirect(True)
             self.root.attributes("-topmost", settings["always_on_top"])
-            self.root.geometry(settings["geometry"])
+            self.root.minsize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+            self.root.geometry(clamp_geometry(settings["geometry"]))
             self.root.protocol("WM_DELETE_WINDOW", self.close)
             self.root.bind("<Escape>", lambda event: self.close())
             for key in MODE_SHORTCUTS:
@@ -864,30 +885,38 @@ if tk is not None:
         # -- tabs ----------------------------------------------------------
 
         def _build_tab_bar(self):
-            self.tab_bar = tk.Frame(self.root, height=40)
+            # Two rows: tabs on the first, display controls on the
+            # second. One row cannot hold five tabs plus the theme,
+            # hour, seconds, and pin buttons at the minimum width,
+            # and the overflow used to clip controls off-window.
+            self.tab_bar = tk.Frame(self.root)
             self.tab_bar.pack(fill="x")
-            self.tab_bar.pack_propagate(False)
+            tabs_row = tk.Frame(self.tab_bar)
+            tabs_row.pack(fill="x")
+            controls_row = tk.Frame(self.tab_bar)
+            controls_row.pack(fill="x")
+            self.tab_rows = (tabs_row, controls_row)
             self.tab_buttons = {}
             for mode in ("Clock", "Stopwatch", "Alarms", "Timer", "Pomodoro"):
                 button = tk.Button(
-                    self.tab_bar, text=mode, font=("Segoe UI", 11),
+                    tabs_row, text=mode, font=("Segoe UI", 11),
                     bd=0, command=lambda m=mode: self.show_mode(m))
-                button.pack(side="left", padx=4, pady=4)
+                button.pack(side="left", padx=2, pady=4)
                 self.tab_buttons[mode] = button
             self.theme_button = tk.Button(
-                self.tab_bar, text="", font=("Segoe UI", 11),
+                controls_row, text="", font=("Segoe UI", 11),
                 bd=0, command=self.cycle_theme)
-            self.theme_button.pack(side="right", padx=8, pady=4)
+            self.theme_button.pack(side="left", padx=8, pady=4)
             self.pin_button = tk.Button(
-                self.tab_bar, text="", font=("Segoe UI", 11),
+                controls_row, text="", font=("Segoe UI", 11),
                 bd=0, command=self._toggle_always_on_top)
-            self.pin_button.pack(side="right", padx=2, pady=4)
+            self.pin_button.pack(side="right", padx=8, pady=4)
             self.seconds_button = tk.Button(
-                self.tab_bar, text="", font=("Segoe UI", 11),
+                controls_row, text="", font=("Segoe UI", 11),
                 bd=0, command=self._toggle_seconds)
             self.seconds_button.pack(side="right", padx=2, pady=4)
             self.hour_button = tk.Button(
-                self.tab_bar, text="", font=("Segoe UI", 11),
+                controls_row, text="", font=("Segoe UI", 11),
                 bd=0, command=self._toggle_hour_format)
             self.hour_button.pack(side="right", padx=2, pady=4)
             self._refresh_display_buttons()
@@ -1353,17 +1382,18 @@ if tk is not None:
                                              width=8)
             self.alarm_time_entry.pack(side="left", padx=(0, 8))
             self.alarm_time_entry.insert(0, "07:30")
-            self.alarm_label_entry = tk.Entry(form, font=("Segoe UI", 12))
+            self.alarm_label_entry = tk.Entry(form, font=("Segoe UI", 12),
+                                              width=14)
             self.alarm_label_entry.pack(side="left", fill="x", expand=True,
                                         padx=(0, 8))
             self.alarm_label_entry.insert(0, "Wake up")
             self.alarm_days_entry = tk.Entry(form, font=("Segoe UI", 12),
-                                             width=12)
+                                             width=10)
             self.alarm_days_entry.pack(side="left", padx=(0, 8))
             self.alarm_days_entry.insert(0, "daily")
             self.alarm_add_button = tk.Button(
                 form, text="Add alarm", font=("Segoe UI", 11), bd=0,
-                command=self._add_alarm, width=10)
+                command=self._add_alarm)
             self.alarm_add_button.pack(side="left")
             self.alarm_form = form
             self.alarm_hint = tk.Label(
@@ -1371,8 +1401,12 @@ if tk is not None:
                 text="Time as HH:MM, a label, and repeat days: daily, "
                      "weekdays, weekends, Mon, Wed, Fri, or blank for once. "
                      "Double-click an alarm to enable or disable it.",
-                font=("Segoe UI", 10))
-            self.alarm_hint.pack(pady=(0, 8))
+                font=("Segoe UI", 10), wraplength=480, justify="center")
+            self.alarm_hint.pack(fill="x", padx=20, pady=(0, 8))
+            self.alarms_frame.bind(
+                "<Configure>",
+                lambda event: self.alarm_hint.configure(
+                    wraplength=max(280, event.width - 40)))
             self.alarm_list = tk.Listbox(
                 self.alarms_frame, font=("Segoe UI", 11), height=8,
                 bd=0, highlightthickness=0)
@@ -1539,7 +1573,8 @@ if tk is not None:
             self.root.configure(bg=bg)
             self._apply_focus_rings(self.root, theme)
 
-            for widget in (self.title_bar, self.tab_bar, self.clock_frame):
+            for widget in ((self.title_bar, self.tab_bar, self.clock_frame)
+                           + self.tab_rows):
                 widget.configure(bg=bg)
             self.title_label.configure(bg=bg, fg=theme["fg"])
             for button in (self.min_button, self.close_button):
