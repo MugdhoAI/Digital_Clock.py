@@ -473,6 +473,27 @@ class TestThemes(unittest.TestCase):
             self.assertEqual(set(theme), keys, name)
 
 
+    def test_theme_text_meets_wcag_aa(self):
+        # Small text needs 4.5 to 1. Muted and accent are used for
+        # labels and the theme button, so they are held to it on both
+        # the day and night backgrounds of every theme.
+        for name, theme in clock.THEMES.items():
+            for bg_key in ("bg_day", "bg_night"):
+                for fg_key in ("fg", "muted", "accent"):
+                    self.assertGreaterEqual(
+                        clock.contrast_ratio(theme[fg_key], theme[bg_key]),
+                        4.5, "%s %s on %s" % (name, fg_key, bg_key))
+            self.assertGreaterEqual(
+                clock.contrast_ratio(theme["button_fg"], theme["button"]),
+                4.5, name)
+
+    def test_contrast_ratio_extremes(self):
+        self.assertAlmostEqual(clock.contrast_ratio("#000000", "#ffffff"),
+                               21.0, places=1)
+        self.assertAlmostEqual(clock.contrast_ratio("#123456", "#123456"),
+                               1.0, places=6)
+
+
 class TestSettings(unittest.TestCase):
     def test_missing_file_returns_defaults(self):
         settings = clock.load_settings("/nonexistent/settings.json")

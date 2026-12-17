@@ -104,8 +104,8 @@ THEMES = {
         "bg_day": "#ffffff",
         "bg_night": "#e8e8e2",
         "fg": "#1a1a1a",
-        "accent": "#2563eb",
-        "muted": "#6b7280",
+        "accent": "#1d4ed8",
+        "muted": "#565d68",
         "button": "#e5e7eb",
         "button_fg": "#1a1a1a",
     },
@@ -114,7 +114,7 @@ THEMES = {
         "bg_day": "#2a251c",
         "bg_night": "#1c1a16",
         "fg": "#d4af37",
-        "accent": "#8c6a1f",
+        "accent": "#c9a44a",
         "muted": "#a89f8d",
         "button": "#3a3226",
         "button_fg": "#d4af37",
@@ -597,6 +597,24 @@ def palette_for_hour(hour):
     if DAY_START_HOUR <= hour < NIGHT_START_HOUR:
         return "day"
     return "night"
+
+
+def _relative_luminance(hex_colour):
+    channels = [int(hex_colour[index:index + 2], 16) / 255.0
+                for index in (1, 3, 5)]
+    linear = [channel / 12.92 if channel <= 0.03928
+              else ((channel + 0.055) / 1.055) ** 2.4
+              for channel in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(first, second):
+    """WCAG contrast ratio between two ``#rrggbb`` colours, 1.0 to 21.0."""
+    first_lum = _relative_luminance(first)
+    second_lum = _relative_luminance(second)
+    lighter = max(first_lum, second_lum)
+    darker = min(first_lum, second_lum)
+    return (lighter + 0.05) / (darker + 0.05)
 
 
 def next_theme(current):
