@@ -876,13 +876,19 @@ if tk is not None:
             self.alarm_label_entry.pack(side="left", fill="x", expand=True,
                                         padx=(0, 8))
             self.alarm_label_entry.insert(0, "Wake up")
+            self.alarm_days_entry = tk.Entry(form, font=("Segoe UI", 12),
+                                             width=12)
+            self.alarm_days_entry.pack(side="left", padx=(0, 8))
+            self.alarm_days_entry.insert(0, "daily")
             self.alarm_add_button = tk.Button(
                 form, text="Add alarm", font=("Segoe UI", 11), bd=0,
                 command=self._add_alarm, width=10)
             self.alarm_add_button.pack(side="left")
+            self.alarm_form = form
             self.alarm_hint = tk.Label(
                 self.alarms_frame,
-                text="Enter a time as HH:MM, 24 hour format, plus a label. "
+                text="Time as HH:MM, a label, and repeat days: daily, "
+                     "weekdays, weekends, Mon, Wed, Fri, or blank for once. "
                      "Double-click an alarm to enable or disable it.",
                 font=("Segoe UI", 10))
             self.alarm_hint.pack(pady=(0, 8))
@@ -904,9 +910,15 @@ if tk is not None:
                 if messagebox is not None:
                     messagebox.showerror("Invalid time", str(exc))
                 return
+            try:
+                days = parse_alarm_days(self.alarm_days_entry.get())
+            except ValueError as exc:
+                if messagebox is not None:
+                    messagebox.showerror("Invalid days", str(exc))
+                return
             label = self.alarm_label_entry.get().strip() or "Alarm"
             self.alarms.append({"time": alarm_time, "label": label,
-                                "enabled": True})
+                                "enabled": True, "days": days})
             self._refresh_alarm_list()
 
         def _delete_alarm(self):
@@ -926,10 +938,13 @@ if tk is not None:
         def _refresh_alarm_list(self):
             self.alarm_list.delete(0, "end")
             for alarm in self.alarms:
+                days_label = format_alarm_days(alarm.get("days"))
                 if alarm.get("enabled", True):
-                    text = "%s  %s" % (alarm["time"], alarm["label"])
+                    text = "%s  %s  (%s)" % (alarm["time"], alarm["label"],
+                                              days_label)
                 else:
-                    text = "[off]  %s  %s" % (alarm["time"], alarm["label"])
+                    text = "[off]  %s  %s  (%s)" % (
+                        alarm["time"], alarm["label"], days_label)
                 self.alarm_list.insert("end", text)
 
         def _check_alarms(self, now):
@@ -1016,7 +1031,9 @@ if tk is not None:
             self.alarms_frame.configure(bg=bg)
             for widget in (self.alarm_hint,):
                 widget.configure(bg=bg, fg=theme["muted"])
-            for widget in (self.alarm_time_entry, self.alarm_label_entry):
+            self.alarm_form.configure(bg=bg)
+            for widget in (self.alarm_time_entry, self.alarm_label_entry,
+                           self.alarm_days_entry):
                 widget.configure(bg=theme["button"], fg=theme["button_fg"],
                                  insertbackground=theme["button_fg"])
             for button in (self.alarm_add_button, self.alarm_delete_button):
