@@ -64,7 +64,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 
 try:
     import tkinter as tk

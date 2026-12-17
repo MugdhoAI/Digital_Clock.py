@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.1
+
+- Header split into two rows, tabs above and theme plus display
+  controls below, so nothing clips off-window at the default size.
+  Default window is now 560x760, minimum 540x740, and smaller
+  saved geometries grow to fit on load.
+- Alarm hint text wraps inside the window, and the Add alarm button
+  is fully visible in the form row.
+- Alarm repeat days stored as day names, for example "Mon", now
+  read back correctly instead of showing as one-off alarms.
+
 ## 2.0.0
 
 - Countdown timer tab with presets and a finish alert.
