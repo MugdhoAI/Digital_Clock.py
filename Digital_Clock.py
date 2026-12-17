@@ -663,6 +663,16 @@ def sanitize_alarms(stored):
     return alarms
 
 
+#: Number keys switch tabs, in tab bar order.
+MODE_SHORTCUTS = {"1": "Clock", "2": "Stopwatch", "3": "Alarms",
+                  "4": "Timer", "5": "Pomodoro"}
+
+
+def mode_for_shortcut(key):
+    """Mode for a number key press, or None for any other key."""
+    return MODE_SHORTCUTS.get(key)
+
+
 def load_settings(path):
     """Load settings from ``path``, falling back to defaults.
 
@@ -760,6 +770,9 @@ if tk is not None:
             self.root.geometry(settings["geometry"])
             self.root.protocol("WM_DELETE_WINDOW", self.close)
             self.root.bind("<Escape>", lambda event: self.close())
+            for key in MODE_SHORTCUTS:
+                self.root.bind(key, self._shortcut_mode)
+            self.root.bind("<Control-t>", lambda event: self.cycle_theme())
 
             self._build_title_bar()
             self._build_tab_bar()
@@ -836,6 +849,14 @@ if tk is not None:
                 bd=0, command=self._toggle_hour_format)
             self.hour_button.pack(side="right", padx=2, pady=4)
             self._refresh_display_buttons()
+
+        def _shortcut_mode(self, event):
+            # Typing 1 to 5 inside an entry must not switch tabs.
+            if isinstance(event.widget, tk.Entry):
+                return
+            mode = mode_for_shortcut(event.keysym)
+            if mode:
+                self.show_mode(mode)
 
         def show_mode(self, mode):
             """Switch the visible tab and remember it in settings."""
@@ -1294,6 +1315,10 @@ if tk is not None:
             self.alarm_list.pack(fill="both", expand=True, padx=20, pady=4)
             self.alarm_list.bind("<Double-Button-1>",
                                  lambda event: self._toggle_alarm())
+            self.alarm_list.bind("<Return>",
+                                 lambda event: self._toggle_alarm())
+            self.alarm_list.bind("<Delete>",
+                                 lambda event: self._delete_alarm())
             self._refresh_alarm_list()
             self.alarm_button_row = tk.Frame(self.alarms_frame)
             self.alarm_button_row.pack(pady=12)

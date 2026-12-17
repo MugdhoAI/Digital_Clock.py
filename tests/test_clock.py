@@ -494,6 +494,14 @@ class TestThemes(unittest.TestCase):
                                1.0, places=6)
 
 
+    def test_mode_for_shortcut(self):
+        self.assertEqual(clock.mode_for_shortcut("1"), "Clock")
+        self.assertEqual(clock.mode_for_shortcut("4"), "Timer")
+        self.assertEqual(clock.mode_for_shortcut("5"), "Pomodoro")
+        self.assertIsNone(clock.mode_for_shortcut("6"))
+        self.assertIsNone(clock.mode_for_shortcut("a"))
+
+
 class TestSettings(unittest.TestCase):
     def test_missing_file_returns_defaults(self):
         settings = clock.load_settings("/nonexistent/settings.json")
