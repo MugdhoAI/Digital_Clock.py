@@ -294,6 +294,71 @@ def world_clock_time(now, zone_name):
     return now.astimezone(ZoneInfo(zone_name))
 
 
+def validate_zone_name(zone_name):
+    """Return the cleaned IANA zone name, or raise ``ValueError``."""
+    cleaned = (zone_name or "").strip()
+    if not cleaned:
+        raise ValueError("enter an IANA zone name, like Europe/Paris")
+    try:
+        ZoneInfo(cleaned)
+    except Exception:
+        raise ValueError("unknown timezone: %s" % cleaned) from None
+    return cleaned
+
+
+def add_world_zone(zones, city, zone_name):
+    """Return a new zones dict with ``city`` added.
+
+    Raises ``ValueError`` for a blank or duplicate city, an unknown
+    zone, or a panel that already holds twelve cities.
+    """
+    city = (city or "").strip()
+    if not city:
+        raise ValueError("enter a city name")
+    if city in zones:
+        raise ValueError("%s is already on the panel" % city)
+    if len(zones) >= 12:
+        raise ValueError("the panel holds at most twelve cities")
+    updated = dict(zones)
+    updated[city] = validate_zone_name(zone_name)
+    return updated
+
+
+def remove_world_zone(zones, city):
+    """Return a new zones dict without ``city``.
+
+    Raises ``ValueError`` when the city is not on the panel or it is
+    the last one left.
+    """
+    if city not in zones:
+        raise ValueError("%s is not on the panel" % city)
+    if len(zones) <= 1:
+        raise ValueError("keep at least one city on the panel")
+    updated = dict(zones)
+    del updated[city]
+    return updated
+
+
+def sanitize_world_zones(stored):
+    """Clean a stored zones dict, falling back to the defaults.
+
+    Entries with blank cities or unknown zones are dropped. When
+    nothing valid remains, the built-in panel is used. Never raises.
+    """
+    if not isinstance(stored, dict):
+        return dict(WORLD_CLOCK_ZONES)
+    zones = {}
+    for city, zone_name in stored.items():
+        city = str(city).strip()
+        if not city or city in zones or len(zones) >= 12:
+            continue
+        try:
+            zones[city] = validate_zone_name(str(zone_name))
+        except ValueError:
+            continue
+    return zones or dict(WORLD_CLOCK_ZONES)
+
+
 def parse_alarm_time(text):
     """Parse and normalise an alarm time entered as ``HH:MM`` (24 hour).
 
@@ -541,6 +606,7 @@ def load_settings(path):
             or not GEOMETRY_PATTERN.match(settings["geometry"])):
         settings["geometry"] = DEFAULT_SETTINGS["geometry"]
     settings["alarms"] = sanitize_alarms(settings["alarms"])
+    settings["world_zones"] = sanitize_world_zones(settings["world_zones"])
     if settings["hour_format"] not in (12, 24):
         settings["hour_format"] = DEFAULT_SETTINGS["hour_format"]
     for key in ("show_seconds", "always_on_top"):

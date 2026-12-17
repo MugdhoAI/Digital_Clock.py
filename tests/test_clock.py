@@ -175,6 +175,38 @@ class TestWorldClock(unittest.TestCase):
         self.assertEqual(winter.utcoffset(), timedelta(hours=0))
 
 
+class TestWorldZoneEditing(unittest.TestCase):
+    def test_add_and_remove_world_zone(self):
+        zones = clock.add_world_zone(dict(clock.WORLD_CLOCK_ZONES),
+                                     "Paris", "Europe/Paris")
+        self.assertEqual(zones["Paris"], "Europe/Paris")
+        self.assertNotIn("Paris", clock.WORLD_CLOCK_ZONES)
+        zones = clock.remove_world_zone(zones, "Paris")
+        self.assertNotIn("Paris", zones)
+
+    def test_add_world_zone_rejects_bad_input(self):
+        zones = dict(clock.WORLD_CLOCK_ZONES)
+        for city, zone in (("", "Europe/Paris"), ("Dhaka", "Asia/Dhaka"),
+                           ("Nowhere", "Mars/Olympus"), ("Paris", "")):
+            with self.assertRaises(ValueError, msg=city + zone):
+                clock.add_world_zone(zones, city, zone)
+
+    def test_remove_world_zone_guards(self):
+        with self.assertRaises(ValueError):
+            clock.remove_world_zone({"Dhaka": "Asia/Dhaka"}, "Dhaka")
+        with self.assertRaises(ValueError):
+            clock.remove_world_zone(dict(clock.WORLD_CLOCK_ZONES), "Paris")
+
+    def test_sanitize_world_zones(self):
+        self.assertEqual(clock.sanitize_world_zones("nope"),
+                         clock.WORLD_CLOCK_ZONES)
+        self.assertEqual(clock.sanitize_world_zones({"X": "Bad/Zone"}),
+                         clock.WORLD_CLOCK_ZONES)
+        cleaned = clock.sanitize_world_zones(
+            {"Paris": "Europe/Paris", "Bad": "Nope/Nope"})
+        self.assertEqual(cleaned, {"Paris": "Europe/Paris"})
+
+
 class TestAlarms(unittest.TestCase):
     def test_parse_alarm_time(self):
         self.assertEqual(clock.parse_alarm_time("7:30"), "07:30")
