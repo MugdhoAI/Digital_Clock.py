@@ -193,6 +193,53 @@ def format_countdown(remaining_seconds):
     return "%02d:%02d" % (minutes, seconds)
 
 
+#: Countdown timer presets, in seconds, offered as one-click buttons.
+TIMER_PRESETS = {"1 min": 60, "5 min": 300, "10 min": 600,
+                 "15 min": 900, "30 min": 1800, "1 hour": 3600}
+
+#: Longest countdown the timer accepts: 24 hours.
+TIMER_MAX_SECONDS = 24 * 3600
+
+
+def parse_timer_input(hours_text, minutes_text, seconds_text):
+    """Parse timer entry fields into a total number of seconds.
+
+    Empty fields count as zero. Raises ``ValueError`` with a plain
+    message for non-numeric input, negative values, a zero total, or
+    a total over 24 hours.
+    """
+    values = []
+    for text, name in ((hours_text, "hours"), (minutes_text, "minutes"),
+                       (seconds_text, "seconds")):
+        text = (text or "").strip()
+        if not text:
+            values.append(0)
+            continue
+        try:
+            value = int(text)
+        except ValueError:
+            raise ValueError("%s must be a whole number" % name) from None
+        if value < 0:
+            raise ValueError("%s cannot be negative" % name)
+        values.append(value)
+    total = values[0] * 3600 + values[1] * 60 + values[2]
+    if total <= 0:
+        raise ValueError("set a time longer than zero")
+    if total > TIMER_MAX_SECONDS:
+        raise ValueError("timer is limited to 24 hours")
+    return total
+
+
+def countdown_remaining(end_monotonic, now_monotonic):
+    """Seconds left until ``end_monotonic``, clamped at zero."""
+    return max(0.0, end_monotonic - now_monotonic)
+
+
+def countdown_finished(end_monotonic, now_monotonic):
+    """True once a countdown end time has been reached."""
+    return now_monotonic >= end_monotonic
+
+
 #: Pomodoro phase lengths, in seconds: 25 minutes of focus, 5 of break.
 POMODORO_FOCUS_SECONDS = 25 * 60
 POMODORO_BREAK_SECONDS = 5 * 60

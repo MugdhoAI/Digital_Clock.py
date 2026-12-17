@@ -60,6 +60,31 @@ class TestFormatting(unittest.TestCase):
             clock.lap_split_seconds([], 0)
 
 
+class TestTimer(unittest.TestCase):
+    def test_parse_timer_input(self):
+        self.assertEqual(clock.parse_timer_input("", "5", ""), 300)
+        self.assertEqual(clock.parse_timer_input("1", "30", "15"), 5415)
+        self.assertEqual(clock.parse_timer_input(" 0 ", "0", "45"), 45)
+        self.assertEqual(clock.parse_timer_input("24", "0", "0"), 86400)
+
+    def test_parse_timer_input_rejects_bad_input(self):
+        for args in (("", "", ""), ("0", "0", "0"), ("-1", "0", "0"),
+                     ("a", "0", "0"), ("1.5", "0", "0"), ("25", "0", "0")):
+            with self.assertRaises(ValueError, msg=str(args)):
+                clock.parse_timer_input(*args)
+
+    def test_countdown_remaining_and_finished(self):
+        self.assertEqual(clock.countdown_remaining(100.0, 40.0), 60.0)
+        self.assertEqual(clock.countdown_remaining(100.0, 120.0), 0.0)
+        self.assertFalse(clock.countdown_finished(100.0, 99.9))
+        self.assertTrue(clock.countdown_finished(100.0, 100.0))
+
+    def test_timer_presets_within_limit(self):
+        for seconds in clock.TIMER_PRESETS.values():
+            self.assertGreater(seconds, 0)
+            self.assertLessEqual(seconds, clock.TIMER_MAX_SECONDS)
+
+
 class TestPomodoro(unittest.TestCase):
     def test_format_countdown(self):
         self.assertEqual(clock.format_countdown(1500), "25:00")
