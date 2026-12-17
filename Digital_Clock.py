@@ -254,18 +254,74 @@ POMODORO_FOCUS_SECONDS = 25 * 60
 POMODORO_BREAK_SECONDS = 5 * 60
 
 
-def pomodoro_next_phase(phase):
-    """Return the phase that follows ``phase``: Focus then Break, then Focus."""
+#: Default Pomodoro lengths in minutes, and the long break rule:
+#: after every fourth completed focus session the break is long.
+POMODORO_DEFAULTS = {"focus_minutes": 25, "break_minutes": 5,
+                     "long_break_minutes": 15}
+POMODORO_LONG_BREAK_EVERY = 4
+
+
+def sanitize_pomodoro_config(stored):
+    """Clean a stored Pomodoro config, falling back per key.
+
+    Each length must be a whole number of minutes from 1 to 180.
+    Never raises.
+    """
+    config = dict(POMODORO_DEFAULTS)
+    if isinstance(stored, dict):
+        for key in config:
+            value = stored.get(key)
+            if isinstance(value, int) and 1 <= value <= 180:
+                config[key] = value
+    return config
+
+
+def pomodoro_next_phase(phase, completed_focus=0):
+    """Return the phase that follows ``phase``.
+
+    Focus is followed by a Break, or a Long Break after every fourth
+    completed focus session. ``completed_focus`` counts the session
+    that just finished. Any break is followed by Focus.
+    """
     if phase == "Focus":
+        if (completed_focus > 0
+                and completed_focus % POMODORO_LONG_BREAK_EVERY == 0):
+            return "Long Break"
         return "Break"
     return "Focus"
 
 
-def pomodoro_phase_seconds(phase):
+def pomodoro_phase_seconds(phase, config=None):
     """Return the length of a Pomodoro ``phase`` in seconds."""
+    config = sanitize_pomodoro_config(config)
+    if phase == "Long Break":
+        return config["long_break_minutes"] * 60
     if phase == "Break":
-        return POMODORO_BREAK_SECONDS
-    return POMODORO_FOCUS_SECONDS
+        return config["break_minutes"] * 60
+    return config["focus_minutes"] * 60
+
+
+def record_pomodoro_session(history, date_iso):
+    """Return history with one more completed session on ``date_iso``.
+
+    History maps an ISO date to a completed focus count. Malformed
+    stored values count as zero. The input is not mutated.
+    """
+    updated = {}
+    if isinstance(history, dict):
+        for key, value in history.items():
+            if isinstance(value, int) and value > 0:
+                updated[str(key)] = value
+    updated[date_iso] = updated.get(date_iso, 0) + 1
+    return updated
+
+
+def pomodoro_history_total(history):
+    """Total completed focus sessions across a stored history."""
+    if not isinstance(history, dict):
+        return 0
+    return sum(value for value in history.values()
+               if isinstance(value, int) and value > 0)
 
 
 def lap_split_seconds(lap_times, index):
@@ -607,6 +663,9 @@ def load_settings(path):
         settings["geometry"] = DEFAULT_SETTINGS["geometry"]
     settings["alarms"] = sanitize_alarms(settings["alarms"])
     settings["world_zones"] = sanitize_world_zones(settings["world_zones"])
+    settings["pomodoro"] = sanitize_pomodoro_config(settings["pomodoro"])
+    if not isinstance(settings["pomodoro_history"], dict):
+        settings["pomodoro_history"] = {}
     if settings["hour_format"] not in (12, 24):
         settings["hour_format"] = DEFAULT_SETTINGS["hour_format"]
     for key in ("show_seconds", "always_on_top"):

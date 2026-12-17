@@ -108,6 +108,40 @@ class TestPomodoro(unittest.TestCase):
         self.assertEqual(clock.pomodoro_phase_seconds("Unknown"), 1500)
 
 
+class TestPomodoroConfig(unittest.TestCase):
+    def test_long_break_after_fourth_focus(self):
+        self.assertEqual(clock.pomodoro_next_phase("Focus", 1), "Break")
+        self.assertEqual(clock.pomodoro_next_phase("Focus", 4), "Long Break")
+        self.assertEqual(clock.pomodoro_next_phase("Focus", 8), "Long Break")
+        self.assertEqual(clock.pomodoro_next_phase("Long Break", 4), "Focus")
+
+    def test_phase_seconds_honour_config(self):
+        config = {"focus_minutes": 50, "break_minutes": 10,
+                  "long_break_minutes": 30}
+        self.assertEqual(clock.pomodoro_phase_seconds("Focus", config), 3000)
+        self.assertEqual(clock.pomodoro_phase_seconds("Break", config), 600)
+        self.assertEqual(
+            clock.pomodoro_phase_seconds("Long Break", config), 1800)
+
+    def test_sanitize_pomodoro_config(self):
+        self.assertEqual(clock.sanitize_pomodoro_config(None),
+                         clock.POMODORO_DEFAULTS)
+        cleaned = clock.sanitize_pomodoro_config(
+            {"focus_minutes": 45, "break_minutes": 0,
+             "long_break_minutes": "long"})
+        self.assertEqual(cleaned, {"focus_minutes": 45, "break_minutes": 5,
+                                   "long_break_minutes": 15})
+
+    def test_record_pomodoro_session(self):
+        history = clock.record_pomodoro_session({}, "2026-12-18")
+        history = clock.record_pomodoro_session(history, "2026-12-18")
+        history = clock.record_pomodoro_session(
+            dict(history, junk="x"), "2026-12-19")
+        self.assertEqual(history, {"2026-12-18": 2, "2026-12-19": 1})
+        self.assertEqual(clock.pomodoro_history_total(history), 3)
+        self.assertEqual(clock.pomodoro_history_total("nope"), 0)
+
+
 class TestWorldClock(unittest.TestCase):
     def test_positive_offset(self):
         now = datetime(2026, 11, 9, 12, 0, 0)
