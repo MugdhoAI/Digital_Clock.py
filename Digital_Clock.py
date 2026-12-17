@@ -488,9 +488,45 @@ def parse_alarm_days(text):
     return sorted(set(days))
 
 
+def normalize_alarm_days(days):
+    """Return repeat days as sorted weekday numbers, dropping junk.
+
+    Accepts weekday numbers (the stored format), day names like
+    ``"Mon"`` or ``"monday"`` (hand-edited or older settings), a
+    comma separated string, or keywords like ``"weekdays"``.
+    Anything unrecognised is dropped, never raised on.
+    """
+    if isinstance(days, str):
+        try:
+            return parse_alarm_days(days)
+        except ValueError:
+            return []
+    if isinstance(days, dict):
+        return []
+    try:
+        days = list(days)
+    except TypeError:
+        return []
+    full_names = ("monday", "tuesday", "wednesday", "thursday",
+                  "friday", "saturday", "sunday")
+    numbers = set()
+    for day in days:
+        if isinstance(day, bool):
+            continue
+        if isinstance(day, int) and 0 <= day <= 6:
+            numbers.add(day)
+        elif isinstance(day, str):
+            word = day.strip().lower()
+            if word in full_names:
+                numbers.add(full_names.index(word))
+            elif word[:3].title() in WEEKDAY_NAMES and len(word) == 3:
+                numbers.add(WEEKDAY_NAMES.index(word[:3].title()))
+    return sorted(numbers)
+
+
 def format_alarm_days(days):
     """Short label for repeat days: ``Once``, ``Daily``, ``Weekdays``..."""
-    days = sorted(set(days or []))
+    days = normalize_alarm_days(days)
     if not days:
         return "Once"
     if days == list(range(7)):
@@ -518,7 +554,7 @@ def alarm_due(alarm, now):
         except ValueError:
             return False
         return target <= now < target + timedelta(seconds=60)
-    days = alarm.get("days") or []
+    days = normalize_alarm_days(alarm.get("days"))
     if days and now.weekday() not in days:
         return False
     return now.strftime("%H:%M") == alarm.get("time")
@@ -536,7 +572,7 @@ def update_alarm(alarms, index, alarm_time, label, days):
     alarm = alarms[index]
     alarm["time"] = alarm_time
     alarm["label"] = label.strip() or "Alarm"
-    alarm["days"] = list(days)
+    alarm["days"] = normalize_alarm_days(days)
     alarm.pop("snooze_until", None)
     return alarm
 
@@ -651,11 +687,7 @@ def sanitize_alarms(stored):
             alarm_time = parse_alarm_time(str(entry.get("time", "")))
         except ValueError:
             continue
-        days = entry.get("days") or []
-        if not isinstance(days, list):
-            days = []
-        days = sorted({day for day in days
-                       if isinstance(day, int) and 0 <= day <= 6})
+        days = normalize_alarm_days(entry.get("days"))
         alarm = {"time": alarm_time,
                  "label": str(entry.get("label") or "Alarm"),
                  "enabled": bool(entry.get("enabled", True)),

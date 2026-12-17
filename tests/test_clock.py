@@ -292,6 +292,41 @@ class TestAlarms(unittest.TestCase):
         self.assertEqual(clock.format_alarm_days([5, 6]), "Weekends")
         self.assertEqual(clock.format_alarm_days([4, 0]), "Mon, Fri")
 
+    def test_alarm_days_accept_day_names(self):
+        # Settings written with day names must not read back as Once.
+        self.assertEqual(
+            clock.normalize_alarm_days(["Mon", "Tue", "Wed", "Thu", "Fri"]),
+            [0, 1, 2, 3, 4])
+        self.assertEqual(clock.normalize_alarm_days(["saturday", "Sun"]),
+                         [5, 6])
+        self.assertEqual(clock.normalize_alarm_days("Mon, Wed"), [0, 2])
+        self.assertEqual(clock.normalize_alarm_days("weekdays"),
+                         [0, 1, 2, 3, 4])
+        self.assertEqual(clock.normalize_alarm_days([True, 9, "x", 2]), [2])
+        self.assertEqual(clock.format_alarm_days(["Mon", "Tue", "Wed",
+                                                  "Thu", "Fri"]),
+                         "Weekdays")
+        self.assertEqual(clock.format_alarm_days(["Sat", "Sun"]), "Weekends")
+
+    def test_alarm_days_round_trip_through_settings(self):
+        stored = [{"time": "07:00", "label": "Wake up", "enabled": True,
+                   "days": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+                  {"time": "21:30", "label": "Revision", "enabled": True,
+                   "days": clock.parse_alarm_days("Sat, Sun")}]
+        cleaned = clock.sanitize_alarms(stored)
+        self.assertEqual([alarm["days"] for alarm in cleaned],
+                         [[0, 1, 2, 3, 4], [5, 6]])
+        self.assertEqual([clock.format_alarm_days(alarm["days"])
+                          for alarm in cleaned],
+                         ["Weekdays", "Weekends"])
+        # 2026-11-09 is a Monday, 2026-11-14 is a Saturday.
+        self.assertTrue(clock.alarm_due(cleaned[0],
+                                        datetime(2026, 11, 9, 7, 0, 0)))
+        self.assertFalse(clock.alarm_due(cleaned[1],
+                                         datetime(2026, 11, 9, 21, 30, 0)))
+        self.assertTrue(clock.alarm_due(cleaned[1],
+                                        datetime(2026, 11, 14, 21, 30, 0)))
+
     def test_alarm_due_respects_repeat_days(self):
         # 2026-11-09 is a Monday.
         monday = datetime(2026, 11, 9, 7, 30, 0)
