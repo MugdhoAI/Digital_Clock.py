@@ -571,7 +571,7 @@ def hand_angles(moment):
     Angles are measured clockwise from 12 o'clock, so 3 o'clock is
     90 degrees and 6 o'clock is 180 degrees.
     """
-    second = moment.second * 6
+    second = (moment.second + moment.microsecond / 1000000.0) * 6
     minute = (moment.minute + moment.second / 60.0) * 6
     hour = ((moment.hour % 12) + moment.minute / 60.0) * 30
     return hour, minute, second
@@ -1453,12 +1453,24 @@ if tk is not None:
             canvas.delete("all")
             cx, cy = 120, 120
             canvas.create_oval(10, 10, 230, 230, outline=theme["fg"], width=2)
-            for hour_mark in range(12):
-                angle = hour_mark * 30
+            for minute_mark in range(60):
+                angle = minute_mark * 6
                 outer = hand_endpoint(cx, cy, 108, angle)
-                inner = hand_endpoint(cx, cy, 96, angle)
-                canvas.create_line(outer[0], outer[1], inner[0], inner[1],
-                                   fill=theme["fg"], width=2)
+                if minute_mark % 5 == 0:
+                    inner = hand_endpoint(cx, cy, 94, angle)
+                    canvas.create_line(outer[0], outer[1], inner[0],
+                                       inner[1], fill=theme["fg"], width=2)
+                else:
+                    inner = hand_endpoint(cx, cy, 102, angle)
+                    canvas.create_line(outer[0], outer[1], inner[0],
+                                       inner[1], fill=theme["muted"],
+                                       width=1)
+            for numeral, angle in (("12", 0), ("3", 90), ("6", 180),
+                                   ("9", 270)):
+                spot = hand_endpoint(cx, cy, 78, angle)
+                canvas.create_text(spot[0], spot[1], text=numeral,
+                                   fill=theme["muted"],
+                                   font=("Segoe UI", 12, "bold"))
             hour_angle, minute_angle, second_angle = hand_angles(now)
             for angle, length, width, colour in (
                     (hour_angle, 55, 5, theme["fg"]),

@@ -438,6 +438,10 @@ class TestAnalogGeometry(unittest.TestCase):
         self.assertEqual(clock.hand_angles(datetime(2026, 11, 9, 6, 30, 0)),
                          (195.0, 180.0, 0))
 
+    def test_second_hand_moves_smoothly(self):
+        half = clock.hand_angles(datetime(2026, 11, 9, 0, 0, 30, 500000))
+        self.assertAlmostEqual(half[2], 183.0, places=6)
+
     def test_hand_endpoint_cardinal_points(self):
         cases = (
             (0, (120.0, 20.0)),
