@@ -716,7 +716,8 @@ if tk is not None:
             self._sw_elapsed = 0.0
             self._sw_lap_times = []
             self._pomo_phase = "Focus"
-            self._pomo_remaining = float(POMODORO_FOCUS_SECONDS)
+            self._pomo_remaining = float(pomodoro_phase_seconds(
+                "Focus", settings["pomodoro"]))
             self._pomo_running = False
             self._pomo_end = 0.0
             self._pomo_completed = 0
@@ -989,12 +990,39 @@ if tk is not None:
             self.pomo_done_label = tk.Label(
                 self.pomodoro_frame, font=("Segoe UI", 11))
             self.pomo_done_label.pack(pady=8)
+            config_row = tk.Frame(self.pomodoro_frame)
+            config_row.pack(pady=8)
+            self.pomo_entries = {}
+            for key, label_text in (("focus_minutes", "Focus"),
+                                    ("break_minutes", "Break"),
+                                    ("long_break_minutes", "Long")):
+                label = tk.Label(config_row, text=label_text,
+                                 font=("Segoe UI", 11))
+                label.pack(side="left", padx=(8, 2))
+                entry = tk.Entry(config_row, font=("Segoe UI", 11), width=4,
+                                 justify="center")
+                entry.pack(side="left")
+                entry.insert(0, str(self.settings["pomodoro"][key]))
+                self.pomo_entries[key] = (entry, label)
+            self.pomo_apply_button = tk.Button(
+                config_row, text="Apply minutes", font=("Segoe UI", 11),
+                bd=0, command=self._pomo_apply_config)
+            self.pomo_apply_button.pack(side="left", padx=8)
+            self.pomo_config_row = config_row
+            self.pomo_history_label = tk.Label(
+                self.pomodoro_frame, font=("Segoe UI", 11))
+            self.pomo_history_label.pack(pady=4)
             self._refresh_pomodoro_labels()
 
         def _refresh_pomodoro_labels(self):
             self.pomo_phase_label.configure(text=self._pomo_phase)
             self.pomo_done_label.configure(
                 text="Completed focus sessions: %d" % self._pomo_completed)
+            today = datetime.now().date().isoformat()
+            history = self.settings["pomodoro_history"]
+            self.pomo_history_label.configure(
+                text="Today: %d   All time: %d" % (
+                    history.get(today, 0), pomodoro_history_total(history)))
 
         def _pomo_current_remaining(self):
             if self._pomo_running:
@@ -1008,9 +1036,14 @@ if tk is not None:
         def _pomo_advance(self):
             if self._pomo_phase == "Focus":
                 self._pomo_completed += 1
-            self._pomo_phase = pomodoro_next_phase(self._pomo_phase)
-            self._pomo_remaining = float(
-                pomodoro_phase_seconds(self._pomo_phase))
+                today = datetime.now().date().isoformat()
+                self.settings["pomodoro_history"] = record_pomodoro_session(
+                    self.settings["pomodoro_history"], today)
+                self._save_settings()
+            self._pomo_phase = pomodoro_next_phase(
+                self._pomo_phase, self._pomo_completed)
+            self._pomo_remaining = float(pomodoro_phase_seconds(
+                self._pomo_phase, self.settings["pomodoro"]))
             self._pomo_end = time.monotonic() + self._pomo_remaining
             self._refresh_pomodoro_labels()
 
@@ -1024,10 +1057,31 @@ if tk is not None:
                 self._pomo_running = True
                 self.pomo_start_button.configure(text="Pause")
 
+        def _pomo_apply_config(self):
+            stored = {}
+            for key, (entry, _label) in self.pomo_entries.items():
+                try:
+                    stored[key] = int(entry.get().strip())
+                except ValueError:
+                    stored[key] = None
+            config = sanitize_pomodoro_config(stored)
+            if config != stored:
+                if messagebox is not None:
+                    messagebox.showerror(
+                        "Invalid minutes",
+                        "Each length must be 1 to 180 whole minutes.")
+                return
+            self.settings["pomodoro"] = config
+            if not self._pomo_running:
+                self._pomo_remaining = float(pomodoro_phase_seconds(
+                    self._pomo_phase, config))
+            self._save_settings()
+
         def _pomo_reset(self):
             self._pomo_running = False
             self._pomo_phase = "Focus"
-            self._pomo_remaining = float(POMODORO_FOCUS_SECONDS)
+            self._pomo_remaining = float(pomodoro_phase_seconds(
+                "Focus", self.settings["pomodoro"]))
             self._pomo_completed = 0
             self.pomo_start_button.configure(text="Start")
             self._refresh_pomodoro_labels()
@@ -1363,6 +1417,16 @@ if tk is not None:
                                  activebackground=theme["button"],
                                  activeforeground=theme["button_fg"])
             self.pomo_done_label.configure(bg=bg, fg=theme["muted"])
+            self.pomo_config_row.configure(bg=bg)
+            for entry, label in self.pomo_entries.values():
+                entry.configure(bg=theme["button"], fg=theme["button_fg"],
+                                insertbackground=theme["button_fg"])
+                label.configure(bg=bg, fg=theme["muted"])
+            self.pomo_apply_button.configure(
+                bg=theme["button"], fg=theme["button_fg"],
+                activebackground=theme["button"],
+                activeforeground=theme["button_fg"])
+            self.pomo_history_label.configure(bg=bg, fg=theme["muted"])
             self.timer_frame.configure(bg=bg)
             self.timer_label.configure(bg=bg, fg=theme["fg"])
             for row in (self.timer_form, self.timer_preset_row,
