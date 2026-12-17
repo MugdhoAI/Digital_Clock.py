@@ -781,19 +781,70 @@ if tk is not None:
                 highlightthickness=0)
             self.analog_canvas.pack(pady=8)
             self.world_frame = tk.Frame(self.clock_frame)
-            self.world_frame.pack(pady=(4, 12))
+            self.world_frame.pack(pady=(4, 4))
             self.world_labels = {}
-            for city in WORLD_CLOCK_ZONES:
+            self._rebuild_world_rows()
+            zone_form = tk.Frame(self.clock_frame)
+            zone_form.pack(pady=(4, 12))
+            self.zone_city_entry = tk.Entry(zone_form, font=("Segoe UI", 11),
+                                            width=12)
+            self.zone_city_entry.pack(side="left", padx=(0, 6))
+            self.zone_city_entry.insert(0, "Paris")
+            self.zone_name_entry = tk.Entry(zone_form, font=("Segoe UI", 11),
+                                            width=18)
+            self.zone_name_entry.pack(side="left", padx=(0, 6))
+            self.zone_name_entry.insert(0, "Europe/Paris")
+            self.zone_add_button = tk.Button(
+                zone_form, text="Add city", font=("Segoe UI", 11), bd=0,
+                command=self._add_zone)
+            self.zone_add_button.pack(side="left", padx=(0, 6))
+            self.zone_remove_button = tk.Button(
+                zone_form, text="Remove city", font=("Segoe UI", 11), bd=0,
+                command=self._remove_zone)
+            self.zone_remove_button.pack(side="left")
+            self.zone_form = zone_form
+
+        def _rebuild_world_rows(self):
+            for row in self.world_frame.winfo_children():
+                row.destroy()
+            self.world_labels = {}
+            for city in self.settings["world_zones"]:
                 row = tk.Frame(self.world_frame)
                 row.pack(fill="x", padx=20)
                 name_label = tk.Label(row, text=city,
-                                      font=("Segoe UI", 11), width=10,
+                                      font=("Segoe UI", 11), width=14,
                                       anchor="w")
                 name_label.pack(side="left")
                 time_label = tk.Label(row, font=("Segoe UI", 11, "bold"),
                                       anchor="e")
                 time_label.pack(side="right")
                 self.world_labels[city] = (name_label, time_label)
+
+        def _add_zone(self):
+            try:
+                self.settings["world_zones"] = add_world_zone(
+                    self.settings["world_zones"],
+                    self.zone_city_entry.get(), self.zone_name_entry.get())
+            except ValueError as exc:
+                if messagebox is not None:
+                    messagebox.showerror("Invalid city", str(exc))
+                return
+            self._rebuild_world_rows()
+            self.apply_theme()
+            self._save_settings()
+
+        def _remove_zone(self):
+            try:
+                self.settings["world_zones"] = remove_world_zone(
+                    self.settings["world_zones"],
+                    self.zone_city_entry.get().strip())
+            except ValueError as exc:
+                if messagebox is not None:
+                    messagebox.showerror("Cannot remove", str(exc))
+                return
+            self._rebuild_world_rows()
+            self.apply_theme()
+            self._save_settings()
 
         # -- stopwatch tab -------------------------------------------------
 
@@ -1269,6 +1320,14 @@ if tk is not None:
                                  activebackground=theme["button"],
                                  activeforeground=theme["button_fg"])
             self.world_frame.configure(bg=bg)
+            self.zone_form.configure(bg=bg)
+            for entry in (self.zone_city_entry, self.zone_name_entry):
+                entry.configure(bg=theme["button"], fg=theme["button_fg"],
+                                insertbackground=theme["button_fg"])
+            for button in (self.zone_add_button, self.zone_remove_button):
+                button.configure(bg=theme["button"], fg=theme["button_fg"],
+                                 activebackground=theme["button"],
+                                 activeforeground=theme["button_fg"])
             for name_label, time_label in self.world_labels.values():
                 name_label.master.configure(bg=bg)
                 name_label.configure(bg=bg, fg=theme["muted"])
@@ -1287,7 +1346,7 @@ if tk is not None:
                 text=format_countdown(self._pomo_current_remaining()))
             self._timer_tick()
             utc_now = datetime.now(timezone.utc)
-            for city, zone_name in WORLD_CLOCK_ZONES.items():
+            for city, zone_name in self.settings["world_zones"].items():
                 city_time = world_clock_time(utc_now, zone_name)
                 label = self.world_labels[city][1]
                 label.configure(text=format_time(city_time))
