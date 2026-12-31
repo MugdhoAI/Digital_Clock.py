@@ -361,7 +361,33 @@ def pomodoro_history_total(history):
     if not isinstance(history, dict):
         return 0
     return sum(value for value in history.values()
-               if isinstance(value, int) and value > 0)
+               if isinstance(value, int) and not isinstance(value, bool)
+               and value > 0)
+
+
+def pomodoro_recent_total(history, today, days=7):
+    """Completed focus sessions in the last ``days`` days, today included.
+
+    ``today`` is a ``datetime.date``. Stored keys that are not ISO
+    dates, counts that are not positive whole numbers, and future
+    dates are ignored, so a hand edited history cannot inflate the
+    weekly number the tab shows.
+    """
+    if not isinstance(history, dict) or days < 1:
+        return 0
+    earliest = today - timedelta(days=days - 1)
+    total = 0
+    for key, value in history.items():
+        if (not isinstance(value, int) or isinstance(value, bool)
+                or value <= 0):
+            continue
+        try:
+            day = datetime.strptime(str(key), "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        if earliest <= day <= today:
+            total += value
+    return total
 
 
 def lap_split_seconds(lap_times, index):
@@ -1350,11 +1376,13 @@ if tk is not None:
             self.pomo_phase_label.configure(text=self._pomo_phase)
             self.pomo_done_label.configure(
                 text="Completed focus sessions: %d" % self._pomo_completed)
-            today = datetime.now().date().isoformat()
+            today = datetime.now().date()
             history = self.settings["pomodoro_history"]
             self.pomo_history_label.configure(
-                text="Today: %d   All time: %d" % (
-                    history.get(today, 0), pomodoro_history_total(history)))
+                text="Today: %d   Last 7 days: %d   All time: %d" % (
+                    history.get(today.isoformat(), 0),
+                    pomodoro_recent_total(history, today),
+                    pomodoro_history_total(history)))
 
         def _pomo_current_remaining(self):
             if self._pomo_running:

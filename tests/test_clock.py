@@ -158,6 +158,18 @@ class TestPomodoroConfig(unittest.TestCase):
         self.assertEqual(clock.pomodoro_history_total(history), 3)
         self.assertEqual(clock.pomodoro_history_total("nope"), 0)
 
+    def test_pomodoro_recent_total_last_seven_days(self):
+        today = datetime(2026, 12, 19).date()
+        history = {"2026-12-19": 2, "2026-12-13": 3, "2026-12-12": 5,
+                   "2026-12-25": 7, "junk": 11, "2026-12-18": True,
+                   "2026-12-17": -1}
+        self.assertEqual(clock.pomodoro_recent_total(history, today), 5)
+        self.assertEqual(clock.pomodoro_recent_total(history, today, days=1),
+                         2)
+        self.assertEqual(clock.pomodoro_recent_total("nope", today), 0)
+        self.assertEqual(clock.pomodoro_history_total(
+            {"2026-12-19": True, "2026-12-18": 2}), 2)
+
 
 class TestWorldClock(unittest.TestCase):
     def test_positive_offset(self):
