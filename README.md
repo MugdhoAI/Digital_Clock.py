@@ -22,14 +22,18 @@ app with real UI/UX and software design decisions behind it.
   such as Kolkata (UTC+05:30) work too, and daylight saving time is
   followed automatically, so Berlin and Dublin stay correct in summer.
   Add or remove cities from the clock tab by city name and IANA zone,
-  for example Paris and `Europe/Paris`.
+  for example Paris and `Europe/Paris`. Times that fall on another
+  calendar day carry a (+1d) or (-1d) mark.
 - **Theme switcher**: three built-in themes (Cyberpunk, Minimal Light, Old
   Money) swappable instantly via a click, no restart required.
 - **Stopwatch**: start/stop/lap/reset, with a scrolling lap history. Each
-  lap shows its split time since the previous lap.
+  lap shows its split time since the previous lap, and the fastest
+  and slowest laps are summarised under the list.
 - **Alarms**: multiple labeled alarms with repeat days (daily, weekdays,
   weekends, chosen days, or one-off), edit, delete, and a five minute
-  snooze that fires on the right day even past midnight. A popup and
+  snooze that fires on the right day even past midnight. Times can
+  be entered as 19:30 or 7:30 pm, and the tab shows the next alarm
+  with how long until it rings. A popup and
   audible beep fire when one is triggered. Double-click an alarm, or
   select it and press Enter, to enable or disable it. Alarms persist
   across restarts.
@@ -37,12 +41,13 @@ app with real UI/UX and software design decisions behind it.
   presets from one minute to one hour, with a beep and popup at zero.
 - **Pomodoro mode**: configurable focus, break, and long break lengths,
   a long break after every fourth focus session, and a session history
-  kept by day.
+  kept by day, with today, last seven days, and all time counts.
 - **Display options**: 12 or 24 hour format, seconds on or off, and an
   always-on-top pin in the tab bar.
 - **Persistent settings**: theme, window position, active mode, alarms,
   world clock cities, display options, and Pomodoro state are saved to
-  `settings.json` and restored on the next launch. A corrupt settings
+  `settings.json` and restored on the next launch, written atomically
+  so a crash cannot corrupt the file. A corrupt settings
   file, or values the app cannot use, fall back to the defaults instead
   of crashing.
 

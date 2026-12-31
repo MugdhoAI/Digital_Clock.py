@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0
+
+- Alarm times can be entered in 12 hour form, for example 7:30 pm,
+  as well as 24 hour form.
+- World clock times that fall on another calendar day are marked
+  with a (+1d) or (-1d) suffix.
+- The alarms tab shows the next alarm and how long until it rings.
+- Settings are saved atomically, so a crash mid-write cannot leave
+  a corrupt settings file behind.
+- The stopwatch summarises the fastest and slowest lap splits.
+- The Pomodoro tab shows sessions from the last seven days next to
+  the today and all time counts.
+
 ## 2.0.1
 
 - Header split into two rows, tabs above and theme plus display
