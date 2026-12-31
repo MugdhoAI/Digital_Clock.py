@@ -408,6 +408,50 @@ class TestAlarms(unittest.TestCase):
         with self.assertRaises(IndexError):
             clock.toggle_alarm_enabled([{"time": "07:30"}], -1)
 
+    def test_next_alarm_picks_soonest_enabled(self):
+        now = datetime(2026, 11, 9, 6, 0, 0)  # a Monday
+        alarms = [
+            {"time": "07:30", "label": "Later", "enabled": True, "days": []},
+            {"time": "06:30", "label": "Off", "enabled": False, "days": []},
+            {"time": "09:00", "label": "Weekend", "enabled": True,
+             "days": [5, 6]},
+        ]
+        alarm, moment = clock.next_alarm(alarms, now)
+        self.assertEqual(alarm["label"], "Later")
+        self.assertEqual(moment, datetime(2026, 11, 9, 7, 30, 0))
+
+    def test_next_alarm_repeat_day_and_past_time_roll_forward(self):
+        now = datetime(2026, 11, 9, 8, 0, 0)  # a Monday
+        weekend = [{"time": "09:00", "label": "Weekend", "enabled": True,
+                    "days": [5, 6]}]
+        _alarm, moment = clock.next_alarm(weekend, now)
+        self.assertEqual(moment, datetime(2026, 11, 14, 9, 0, 0))
+        daily = [{"time": "07:30", "label": "Daily", "enabled": True,
+                  "days": list(range(7))}]
+        _alarm, moment = clock.next_alarm(daily, now)
+        self.assertEqual(moment, datetime(2026, 11, 10, 7, 30, 0))
+
+    def test_next_alarm_none_and_snooze(self):
+        now = datetime(2026, 11, 9, 6, 0, 0)
+        self.assertIsNone(clock.next_alarm([], now))
+        self.assertIsNone(clock.next_alarm(
+            [{"time": "07:30", "enabled": False}], now))
+        snoozed = clock.snooze_alarm(
+            {"time": "06:00", "label": "Wake up", "enabled": True}, now)
+        alarm, moment = clock.next_alarm([snoozed], now)
+        self.assertEqual(moment, datetime(2026, 11, 9, 6, 5, 0))
+        self.assertIn("snooze", alarm["label"])
+
+    def test_format_time_until(self):
+        now = datetime(2026, 11, 9, 6, 0, 0)
+        self.assertEqual(clock.format_time_until(now, now), "now")
+        self.assertEqual(clock.format_time_until(
+            now + timedelta(minutes=12), now), "in 12m")
+        self.assertEqual(clock.format_time_until(
+            now + timedelta(hours=2, minutes=15), now), "in 2h 15m")
+        self.assertEqual(clock.format_time_until(
+            now + timedelta(days=2, hours=3), now), "in 2d 3h")
+
 
 @unittest.skipIf(clock.tk is None, "Tkinter is not available")
 class TestAlarmFiring(unittest.TestCase):

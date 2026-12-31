@@ -666,6 +666,70 @@ def toggle_alarm_enabled(alarms, index):
     return alarm["enabled"]
 
 
+def next_alarm(alarms, now):
+    """Return ``(alarm, moment)`` for the next enabled alarm, or None.
+
+    Repeat days, one-off alarms, and pending snoozes are all honoured
+    the same way :func:`alarm_due` honours them. An alarm whose
+    minute is already under way counts as due now, not tomorrow.
+    The search covers eight days, so a weekly alarm always resolves.
+    """
+    best = None
+    for alarm in alarms or []:
+        if not isinstance(alarm, dict) or not alarm.get("enabled", True):
+            continue
+        snooze_until = alarm.get("snooze_until")
+        if snooze_until:
+            try:
+                moment = datetime.fromisoformat(snooze_until)
+            except ValueError:
+                continue
+            if moment + timedelta(seconds=60) <= now:
+                continue
+            moment = max(moment, now.replace(second=0, microsecond=0))
+        else:
+            try:
+                alarm_time = parse_alarm_time(str(alarm.get("time", "")))
+            except ValueError:
+                continue
+            hour, minute = (int(part) for part in alarm_time.split(":"))
+            days = normalize_alarm_days(alarm.get("days"))
+            moment = None
+            for ahead in range(8):
+                day = now.date() + timedelta(days=ahead)
+                if days and day.weekday() not in days:
+                    continue
+                candidate = datetime(day.year, day.month, day.day,
+                                     hour, minute)
+                if candidate + timedelta(seconds=60) > now:
+                    moment = candidate
+                    break
+            if moment is None:
+                continue
+        if best is None or moment < best[1]:
+            best = (alarm, moment)
+    return best
+
+
+def format_time_until(moment, now):
+    """Plain words for the wait until ``moment``: ``in 2h 15m``.
+
+    Under a minute reads ``now``, under an hour ``in 12m``, and a
+    wait past a day includes the days, for example ``in 2d 3h``.
+    """
+    seconds = int((moment - now).total_seconds())
+    if seconds < 60:
+        return "now"
+    minutes = seconds // 60
+    if minutes < 60:
+        return "in %dm" % minutes
+    hours, minutes = divmod(minutes, 60)
+    if hours < 24:
+        return "in %dh %02dm" % (hours, minutes)
+    days, hours = divmod(hours, 24)
+    return "in %dd %dh" % (days, hours)
+
+
 def hand_angles(moment):
     """Return the (hour, minute, second) hand angles in degrees.
 
@@ -1442,6 +1506,9 @@ if tk is not None:
                 "<Configure>",
                 lambda event: self.alarm_hint.configure(
                     wraplength=max(280, event.width - 40)))
+            self.next_alarm_label = tk.Label(
+                self.alarms_frame, font=("Segoe UI", 11, "bold"))
+            self.next_alarm_label.pack(fill="x", padx=20, pady=(0, 4))
             self.alarm_list = tk.Listbox(
                 self.alarms_frame, font=("Segoe UI", 11), height=8,
                 bd=0, highlightthickness=0)
@@ -1536,6 +1603,19 @@ if tk is not None:
                     text = "[off]  %s  %s  (%s)" % (
                         alarm["time"], alarm["label"], days_label)
                 self.alarm_list.insert("end", text)
+            self._refresh_next_alarm_label(datetime.now())
+
+        def _refresh_next_alarm_label(self, now):
+            upcoming = next_alarm(self.alarms, now)
+            if upcoming is None:
+                text = "No alarm set"
+            else:
+                alarm, moment = upcoming
+                text = "Next: %s %s (%s)" % (
+                    alarm["time"], alarm.get("label") or "Alarm",
+                    format_time_until(moment, now))
+            if self.next_alarm_label.cget("text") != text:
+                self.next_alarm_label.configure(text=text)
 
         def _check_alarms(self, now):
             today = now.date().isoformat()
@@ -1648,6 +1728,7 @@ if tk is not None:
             self.alarms_frame.configure(bg=bg)
             for widget in (self.alarm_hint,):
                 widget.configure(bg=bg, fg=theme["muted"])
+            self.next_alarm_label.configure(bg=bg, fg=theme["accent"])
             self.alarm_form.configure(bg=bg)
             for widget in (self.alarm_time_entry, self.alarm_label_entry,
                            self.alarm_days_entry):
@@ -1732,6 +1813,7 @@ if tk is not None:
                     self.settings["show_seconds"]) + format_day_offset(
                         world_day_offset(now, city_time)))
             self._check_alarms(now)
+            self._refresh_next_alarm_label(now)
             palette = palette_for_hour(now.hour)
             if palette != self._palette:
                 self._palette = palette
