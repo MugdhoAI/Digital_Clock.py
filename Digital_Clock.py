@@ -377,6 +377,23 @@ def lap_split_seconds(lap_times, index):
     return lap_times[index] - lap_times[index - 1]
 
 
+def lap_summary(lap_times):
+    """Fastest and slowest lap splits as ``(fastest, slowest)`` indexes.
+
+    Indexes are zero based into ``lap_times`` and compare split
+    times, not cumulative times. Returns None until at least two
+    laps exist, since one lap is neither fastest nor slowest. Ties
+    keep the earlier lap.
+    """
+    if not lap_times or len(lap_times) < 2:
+        return None
+    splits = [lap_split_seconds(lap_times, index)
+              for index in range(len(lap_times))]
+    fastest = min(range(len(splits)), key=lambda index: splits[index])
+    slowest = max(range(len(splits)), key=lambda index: splits[index])
+    return fastest, slowest
+
+
 def world_clock_time(now, zone_name):
     """Return the moment ``now`` expressed in the IANA zone ``zone_name``.
 
@@ -1226,6 +1243,9 @@ if tk is not None:
                 self.stopwatch_frame, font=("Segoe UI", 11), height=8,
                 bd=0, highlightthickness=0)
             self.sw_laps.pack(fill="both", expand=True, padx=20, pady=12)
+            self.sw_summary_label = tk.Label(
+                self.stopwatch_frame, font=("Segoe UI", 11))
+            self.sw_summary_label.pack(pady=(0, 12))
 
         def _sw_current_elapsed(self):
             if self._sw_running:
@@ -1254,6 +1274,22 @@ if tk is not None:
                                               format_stopwatch(lap_time),
                                               format_stopwatch(split)))
             self.sw_laps.see("end")
+            self._refresh_lap_summary()
+
+        def _refresh_lap_summary(self):
+            summary = lap_summary(self._sw_lap_times)
+            if summary is None:
+                self.sw_summary_label.configure(text="")
+                return
+            fastest, slowest = summary
+            self.sw_summary_label.configure(
+                text="Fastest lap %d (+%s)   Slowest lap %d (+%s)" % (
+                    fastest + 1,
+                    format_stopwatch(
+                        lap_split_seconds(self._sw_lap_times, fastest)),
+                    slowest + 1,
+                    format_stopwatch(
+                        lap_split_seconds(self._sw_lap_times, slowest))))
 
         def _sw_reset(self):
             self._sw_running = False
@@ -1261,6 +1297,7 @@ if tk is not None:
             self._sw_lap_times = []
             self.sw_start_button.configure(text="Start")
             self.sw_laps.delete(0, "end")
+            self._refresh_lap_summary()
 
         # -- pomodoro tab ----------------------------------------------------
 
@@ -1740,6 +1777,7 @@ if tk is not None:
                                  activeforeground=theme["button_fg"])
             self.sw_laps.configure(bg=bg, fg=theme["fg"],
                                    selectbackground=theme["button"])
+            self.sw_summary_label.configure(bg=bg, fg=theme["muted"])
             self.alarms_frame.configure(bg=bg)
             for widget in (self.alarm_hint,):
                 widget.configure(bg=bg, fg=theme["muted"])

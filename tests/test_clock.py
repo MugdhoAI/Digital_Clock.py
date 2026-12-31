@@ -60,6 +60,14 @@ class TestFormatting(unittest.TestCase):
         self.assertEqual(clock.lap_split_seconds(laps, 1), 6.75)
         self.assertEqual(clock.lap_split_seconds(laps, 2), 7.75)
 
+    def test_lap_summary_fastest_and_slowest_split(self):
+        # Splits are 5.5, 6.75, 7.75, 4.0: lap 4 fastest, lap 3 slowest.
+        self.assertEqual(clock.lap_summary([5.5, 12.25, 20.0, 24.0]),
+                         (3, 2))
+        self.assertEqual(clock.lap_summary([5.0, 10.0, 15.0]), (0, 0))
+        self.assertIsNone(clock.lap_summary([]))
+        self.assertIsNone(clock.lap_summary([5.5]))
+
     def test_lap_split_seconds_rejects_bad_index(self):
         with self.assertRaises(IndexError):
             clock.lap_split_seconds([5.5], 1)
