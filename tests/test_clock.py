@@ -166,6 +166,23 @@ class TestWorldClock(unittest.TestCase):
                          datetime(2026, 11, 8, 21, 0, 0))
         self.assertEqual(result.utcoffset(), timedelta(hours=-5))
 
+    def test_world_day_offset(self):
+        local = datetime(2026, 11, 9, 23, 0, 0)
+        ahead = clock.world_clock_time(datetime(2026, 11, 9, 20, 0, 0),
+                                       "Asia/Tokyo")
+        behind = clock.world_clock_time(datetime(2026, 11, 9, 20, 0, 0),
+                                        "America/New_York")
+        same = clock.world_clock_time(datetime(2026, 11, 9, 20, 0, 0),
+                                      "Europe/Berlin")
+        self.assertEqual(clock.world_day_offset(local, ahead), 1)
+        self.assertEqual(clock.world_day_offset(
+            datetime(2026, 11, 10, 1, 0, 0), behind), -1)
+        self.assertEqual(clock.world_day_offset(
+            datetime(2026, 11, 9, 21, 0, 0), same), 0)
+        self.assertEqual(clock.format_day_offset(1), " (+1d)")
+        self.assertEqual(clock.format_day_offset(-1), " (-1d)")
+        self.assertEqual(clock.format_day_offset(0), "")
+
     def test_fractional_offset(self):
         now = datetime(2026, 11, 9, 12, 0, 0)
         result = clock.world_clock_time(now, "Asia/Kolkata")

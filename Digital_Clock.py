@@ -390,6 +390,24 @@ def world_clock_time(now, zone_name):
     return now.astimezone(ZoneInfo(zone_name))
 
 
+def world_day_offset(local_now, city_time):
+    """Whole days ``city_time`` is ahead of the local date, or behind.
+
+    Returns 0 on the same calendar day, 1 when the city is already
+    into tomorrow, and -1 when it is still on yesterday, so the
+    panel can mark times that are not today instead of leaving the
+    reader to guess which day a far away time belongs to.
+    """
+    return (city_time.date() - local_now.date()).days
+
+
+def format_day_offset(offset):
+    """Short suffix for a day offset: ``""``, ``" (+1d)"``, ``" (-1d)"``."""
+    if offset == 0:
+        return ""
+    return " (%+dd)" % offset
+
+
 def validate_zone_name(zone_name):
     """Return the cleaned IANA zone name, or raise ``ValueError``."""
     cleaned = (zone_name or "").strip()
@@ -1711,7 +1729,8 @@ if tk is not None:
                 label = self.world_labels[city][1]
                 label.configure(text=format_time(
                     city_time, self.settings["hour_format"],
-                    self.settings["show_seconds"]))
+                    self.settings["show_seconds"]) + format_day_offset(
+                        world_day_offset(now, city_time)))
             self._check_alarms(now)
             palette = palette_for_hour(now.hour)
             if palette != self._palette:
