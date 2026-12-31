@@ -256,8 +256,16 @@ class TestAlarms(unittest.TestCase):
         self.assertEqual(clock.parse_alarm_time(" 23:59 "), "23:59")
         self.assertEqual(clock.parse_alarm_time("00:00"), "00:00")
 
+    def test_parse_alarm_time_12_hour(self):
+        self.assertEqual(clock.parse_alarm_time("7:30 pm"), "19:30")
+        self.assertEqual(clock.parse_alarm_time("7:30PM"), "19:30")
+        self.assertEqual(clock.parse_alarm_time("12:05 AM"), "00:05")
+        self.assertEqual(clock.parse_alarm_time("12:05 pm"), "12:05")
+        self.assertEqual(clock.parse_alarm_time("1:00 am"), "01:00")
+
     def test_parse_alarm_time_rejects_bad_input(self):
-        for bad in ("", "7", "7:30:00", "24:00", "12:60", "ab:cd", "7-30"):
+        for bad in ("", "7", "7:30:00", "24:00", "12:60", "ab:cd", "7-30",
+                    "0:30 am", "13:30 pm", "7:30 xm"):
             with self.assertRaises(ValueError, msg=bad):
                 clock.parse_alarm_time(bad)
 

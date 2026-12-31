@@ -456,20 +456,36 @@ def sanitize_world_zones(stored):
 
 
 def parse_alarm_time(text):
-    """Parse and normalise an alarm time entered as ``HH:MM`` (24 hour).
+    """Parse and normalise an alarm time to 24 hour ``HH:MM``.
 
-    Returns the normalised ``HH:MM`` string. Raises ``ValueError`` with
-    a plain message for anything that is not a valid 24 hour time.
+    Accepts 24 hour input like ``19:30`` and 12 hour input with a
+    suffix like ``7:30 pm`` or ``12:05 AM``, since the display can
+    itself be switched to 12 hour format. Raises ``ValueError`` with
+    a plain message for anything else.
     """
-    parts = text.strip().split(":")
+    cleaned = (text or "").strip().lower()
+    suffix = None
+    for marker in ("am", "pm"):
+        if cleaned.endswith(marker):
+            suffix = marker
+            cleaned = cleaned[:-2].strip()
+            break
+    parts = cleaned.split(":")
     if len(parts) != 2:
-        raise ValueError("use HH:MM, 24 hour format")
+        raise ValueError("use HH:MM, or H:MM am/pm")
     try:
         hour = int(parts[0])
         minute = int(parts[1])
     except ValueError:
-        raise ValueError("use HH:MM, 24 hour format") from None
-    if not 0 <= hour <= 23:
+        raise ValueError("use HH:MM, or H:MM am/pm") from None
+    if suffix is not None:
+        if not 1 <= hour <= 12:
+            raise ValueError("hour must be 1 to 12 with am/pm")
+        if suffix == "am":
+            hour = 0 if hour == 12 else hour
+        else:
+            hour = 12 if hour == 12 else hour + 12
+    elif not 0 <= hour <= 23:
         raise ValueError("hour must be 00 to 23")
     if not 0 <= minute <= 59:
         raise ValueError("minute must be 00 to 59")
@@ -1398,7 +1414,8 @@ if tk is not None:
             self.alarm_form = form
             self.alarm_hint = tk.Label(
                 self.alarms_frame,
-                text="Time as HH:MM, a label, and repeat days: daily, "
+                text="Time as HH:MM or H:MM am/pm, a label, and repeat "
+                     "days: daily, "
                      "weekdays, weekends, Mon, Wed, Fri, or blank for once. "
                      "Double-click an alarm to enable or disable it.",
                 font=("Segoe UI", 10), wraplength=480, justify="center")
