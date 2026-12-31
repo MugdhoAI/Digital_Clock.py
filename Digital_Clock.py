@@ -871,11 +871,26 @@ def load_settings(path):
 
 
 def save_settings(path, settings):
-    """Save ``settings`` as JSON to ``path``. Returns True on success."""
+    """Save ``settings`` as JSON to ``path``. Returns True on success.
+
+    The write goes to a temporary file in the same directory and is
+    then moved over ``path`` with ``os.replace``, so a crash or a
+    full disk mid-write cannot leave a half written settings file
+    behind: the previous settings stay intact until the new ones
+    are complete.
+    """
+    directory = os.path.dirname(os.path.abspath(path))
+    temporary = os.path.join(directory, ".settings-%d.tmp" % os.getpid())
     try:
-        with open(path, "w", encoding="utf-8") as handle:
+        with open(temporary, "w", encoding="utf-8") as handle:
             json.dump(settings, handle, indent=2, sort_keys=True)
-    except OSError:
+            handle.write("\n")
+        os.replace(temporary, path)
+    except (OSError, TypeError, ValueError):
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
         return False
     return True
 

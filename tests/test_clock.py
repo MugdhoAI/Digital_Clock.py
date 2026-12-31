@@ -636,6 +636,23 @@ class TestSettings(unittest.TestCase):
             for key, value in stored.items():
                 self.assertEqual(loaded[key], value)
 
+    def test_save_settings_is_atomic_and_leaves_no_temp_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "settings.json")
+            self.assertTrue(clock.save_settings(path, {"theme": "Old Money"}))
+            self.assertEqual(sorted(os.listdir(directory)), ["settings.json"])
+            with open(path, encoding="utf-8") as handle:
+                self.assertTrue(handle.read().endswith("\n"))
+
+    def test_failed_save_keeps_previous_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "settings.json")
+            self.assertTrue(clock.save_settings(path, {"theme": "Old Money"}))
+            self.assertFalse(clock.save_settings(
+                path, {"theme": object()}))
+            self.assertEqual(clock.load_settings(path)["theme"], "Old Money")
+            self.assertEqual(sorted(os.listdir(directory)), ["settings.json"])
+
     def test_pomodoro_mode_is_kept(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "settings.json")
